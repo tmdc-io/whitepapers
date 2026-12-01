@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apache Ossie, layer by layer</title>
+<meta name="nisaba-purpose" content="teach">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* CTO's Desk style, Nisaba v2.1.
+   Blue = the subject. Amber = a boundary, a claim or a caution. Green = a pass, or what exists now. */
+:root{
+  --paper:#fbfbfa; --svg-bg:#ffffff; --ink:#16202b; --ink-soft:#5b6571; --line:#d9dee4;
+  --engine-tint:#f1f3f5; --sub:#f6f7f8; --code-bg:#f1f3f5;
+  --accent:#1f5fd1; --accent-tint:#e7eefb; --accent-ink:#163f8c; --accent-line:#b9cdf3;
+  --amber:#9a5500; --amber-tint:#fbf1e3; --amber-ink:#8a4c00;
+  --green:#1e7a4c; --green-tint:#e5f4ec; --green-ink:#1e7a4c;
+  --f-display:"Instrument Sans","Inter",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --toc-w:220px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#11161c; --svg-bg:#171e26; --ink:#e7ebef; --ink-soft:#9aa4ae; --line:#2c3640;
+    --engine-tint:#1d252e; --sub:#141a21; --code-bg:#1d252e;
+    --accent:#7aa7ff; --accent-tint:#1b2a44; --accent-ink:#b9cffd; --accent-line:#2f4a78;
+    --amber:#f0b366; --amber-tint:#33270f; --amber-ink:#f0b366;
+    --green:#6fd3a0; --green-tint:#14301f; --green-ink:#6fd3a0;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11161c; --svg-bg:#171e26; --ink:#e7ebef; --ink-soft:#9aa4ae; --line:#2c3640;
+  --engine-tint:#1d252e; --sub:#141a21; --code-bg:#1d252e;
+  --accent:#7aa7ff; --accent-tint:#1b2a44; --accent-ink:#b9cffd; --accent-line:#2f4a78;
+  --amber:#f0b366; --amber-tint:#33270f; --amber-ink:#f0b366;
+  --green:#6fd3a0; --green-tint:#14301f; --green-ink:#6fd3a0;
+  color-scheme:dark;
+}
+:root{ box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+*,*::before,*::after{ box-sizing:inherit; }
+[hidden]{ display:none!important; }
+html{ scroll-behavior:smooth; scroll-padding-top:calc(24px + env(safe-area-inset-top,0px)); background:var(--paper); }
+body{ margin:0; -webkit-text-size-adjust:100%; background:var(--paper); color:var(--ink); font-family:var(--f-body); font-size:16px; line-height:1.62; }
+a{ color:var(--accent); }
+:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:3px; }
+strong{ font-weight:600; }
+code{ font-family:var(--f-mono); font-size:.88em; background:var(--code-bg); padding:0 4px; border-radius:3px; }
+
+/* Layout: sidebar from 900px, one centered column of text */
+.layout{ display:grid; grid-template-columns:var(--toc-w) minmax(0,760px); gap:48px; justify-content:center; max-width:1120px; margin:0 auto; padding:48px max(24px,env(safe-area-inset-right,0px)) 96px max(24px,env(safe-area-inset-left,0px)); }
+main{ min-width:0; }
+
+/* Sidebar: Home link, Contents label, numbered list */
+.sidebar{ position:relative; }
+.toc{ position:sticky; top:calc(32px + env(safe-area-inset-top,0px)); max-height:calc(100vh - 64px); overflow-y:auto; font-size:13px; scrollbar-width:thin; }
+.tochome{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:var(--ink-soft); text-decoration:none; margin:0 0 16px; }
+.tochome:hover,.tochome:focus-visible{ color:var(--ink); }
+.toc-title{ font-family:var(--f-display); font-weight:600; letter-spacing:.06em; text-transform:uppercase; font-size:12px; color:var(--ink-soft); margin:0 0 10px; }
+.toc a.t{ display:flex; gap:8px; color:var(--ink-soft); text-decoration:none; line-height:1.4; padding:3px 0; }
+.toc a.t .k{ font-family:var(--f-mono); font-size:12px; color:var(--accent); min-width:14px; padding-top:1px; flex:none; }
+.toc a.t:hover{ color:var(--ink); }
+.toc a.t.active{ color:var(--ink); font-weight:600; }
+.toc a.t.sub{ display:block; font-size:12.5px; line-height:1.35; padding:3px 0 3px 12px; margin-left:6px; border-left:2px solid var(--line); }
+.toc a.t.sub.active{ border-left-color:var(--accent); font-weight:500; }
+
+/* Header */
+.eyebrow{ font-family:var(--f-display); font-weight:600; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+h1{ font-family:var(--f-display); font-weight:700; font-size:clamp(30px,4.4vw,44px); line-height:1.1; letter-spacing:-.015em; margin:8px 0 10px; text-wrap:balance; }
+.byline{ font-size:14px; color:var(--ink-soft); margin:0 0 28px; }
+.lead{ font-size:19px; line-height:1.55; }
+.callout{ border:1px solid var(--accent); background:var(--accent-tint); border-radius:10px; padding:16px 20px; margin:20px 0; }
+.callout .label{ display:block; font-family:var(--f-display); font-weight:600; font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--accent); margin-bottom:6px; }
+.callout ul{ margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; }
+.callout p:last-child{ margin-bottom:0; }
+.seam{ font-size:14.5px; color:var(--ink-soft); border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:10px 2px; margin:22px 0; }
+.seam + .seam{ margin-top:-22px; border-top:none; }
+
+/* Sections */
+h2{ font-family:var(--f-display); font-weight:700; font-size:clamp(22px,2.6vw,28px); line-height:1.2; letter-spacing:-.01em; margin:64px 0 12px; text-wrap:balance; }
+h2 .n{ font-family:var(--f-mono); font-size:14px; color:var(--accent); margin-right:10px; vertical-align:3px; }
+h3{ font-family:var(--f-display); font-weight:600; font-size:20px; line-height:1.3; margin:32px 0 8px; }
+h3 .n{ font-family:var(--f-mono); font-size:13px; color:var(--accent); margin-right:8px; vertical-align:2px; font-weight:500; }
+p{ margin:0 0 14px; }
+main > p, .meaning p{ max-width:72ch; }
+ul.plain, ol.plain{ padding-left:22px; margin:0 0 14px; display:flex; flex-direction:column; gap:6px; }
+.appendix{ margin-top:80px; padding-top:20px; border-top:2px solid var(--line); }
+
+/* Terms used below */
+.terms th[scope="row"]{ width:170px; white-space:normal; }
+@media (max-width:600px){ .terms th[scope="row"]{ width:110px; } }
+
+/* Tables */
+.tbl{ overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--svg-bg); margin:16px 0; }
+table{ border-collapse:collapse; width:100%; font-size:14.5px; }
+th,td{ text-align:left; vertical-align:top; padding:10px 14px; border-bottom:1px solid var(--line); }
+th{ font-family:var(--f-display); font-weight:600; font-size:13px; color:var(--ink-soft); background:var(--engine-tint); }
+th[scope="row"]{ font-size:14.5px; color:var(--ink); background:transparent; }
+tr:last-child td, tr:last-child th{ border-bottom:0; }
+
+/* Figures: a title that states the takeaway, a line on how to read it, the figure, a note */
+.ftitle{ font-family:var(--f-display); font-weight:600; font-size:16px; margin:0 0 4px; }
+.fsub{ font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; }
+figure.diag, .figure{ margin:28px 0; }
+.diag-scroll{ overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--svg-bg); }
+figure.diag svg{ width:100%; min-width:600px; height:auto; display:block; }
+figure.diag figcaption, .figure figcaption{ font-size:13px; color:var(--ink-soft); margin-top:10px; }
+figure.diag text{ font-family:var(--f-body); fill:var(--ink); }
+figure.diag text.mono{ font-family:var(--f-mono); }
+figure.diag .t-s{ fill:var(--ink-soft); }
+figure.diag .t-a{ fill:var(--accent); }
+figure.diag .t-am{ fill:var(--amber-ink); }
+figure.diag .t-g{ fill:var(--green-ink); }
+.bx-n{ fill:var(--engine-tint); stroke:var(--line); }
+.bx-a{ fill:var(--accent-tint); stroke:var(--accent); stroke-width:1.5; }
+.bx-w{ fill:var(--svg-bg); stroke:var(--accent-line); }
+.bx-am{ fill:var(--amber-tint); stroke:var(--amber); }
+.bx-g{ fill:var(--green-tint); stroke:var(--green); }
+.bx-s{ fill:var(--sub); stroke:var(--line); }
+.ln{ stroke:var(--ink-soft); stroke-width:1.5; fill:none; }
+.ln-a{ stroke:var(--accent); stroke-width:2.5; fill:none; }
+.ln-am{ stroke:var(--amber); stroke-width:1.5; fill:none; stroke-dasharray:5 5; }
+.dash-am{ fill:none; stroke:var(--amber); stroke-width:1.8; stroke-dasharray:9 7; }
+.grid{ stroke:var(--line); stroke-width:1; stroke-dasharray:4 5; }
+.axis{ stroke:var(--ink-soft); stroke-width:1.2; }
+.arrowhead{ fill:var(--ink-soft); stroke:none; }
+.band-am{ fill:var(--amber-tint); }
+.ring-a{ fill:none; stroke:var(--accent); stroke-width:1.5; stroke-dasharray:5 5; }
+.dot-q{ fill:var(--accent); }
+.node-n{ fill:var(--svg-bg); stroke:var(--ink-soft); stroke-width:1.5; }
+.node-a{ fill:var(--accent-tint); stroke:var(--accent); stroke-width:2; }
+.node-am{ fill:var(--amber-tint); stroke:var(--amber); stroke-width:2; stroke-dasharray:4 3; }
+.faded{ opacity:.45; }
+figure.spot{ margin:14px 0 18px; }
+figure.spot .diag-scroll{ background:var(--sub); }
+figure.spot svg{ min-width:560px; }
+figure.spot figcaption{ font-size:12.5px; }
+
+/* HTML figure: journey grid (stages across, lanes down). Stacks into cards under 860px */
+.journey{ display:grid; grid-template-columns:140px repeat(var(--cols,4),minmax(0,1fr)); gap:8px; font-size:13.5px; line-height:1.4; }
+.journey .hd{ font-family:var(--f-display); font-weight:700; font-size:15px; padding:10px 12px; border-radius:10px; background:var(--accent-tint); color:var(--accent-ink); }
+.journey .hd small{ display:block; font-family:var(--f-mono); font-weight:400; font-size:12px; margin-bottom:2px; }
+.journey .hd.wall{ background:var(--amber-tint); color:var(--amber-ink); border:2px dashed var(--amber); }
+.journey .lane{ font-family:var(--f-display); font-weight:600; font-size:13px; color:var(--ink-soft); padding:10px 0; }
+.journey .c{ background:var(--svg-bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+.journey .c.us{ border-color:var(--accent); border-width:1.5px; }
+.journey .corner{ visibility:hidden; }
+
+/* HTML figure: compact chain (teach). One row of short labels: problem, idea, problem, idea */
+ol.chain{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px 0; font-size:14px; }
+ol.chain li{ position:relative; padding:6px 12px; border-radius:999px; line-height:1.3; margin-right:28px; }
+ol.chain li:not(:last-child)::after{ content:""; position:absolute; right:-24px; top:50%; width:20px; border-top:2px solid var(--ink-soft); }
+ol.chain li:last-child{ margin-right:0; }
+ol.chain li.pr{ background:var(--amber-tint); color:var(--amber-ink); }
+ol.chain li.idea{ background:var(--accent-tint); color:var(--accent-ink); font-weight:600; }
+ol.chain li.idea b{ font-family:var(--f-display); }
+ol.chain li.end{ background:var(--engine-tint); color:var(--ink-soft); }
+
+/* HTML figure: numbered steps grouped in stages */
+.stage{ margin-top:32px; }
+.stage > .shd{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; border-bottom:2px solid var(--accent); padding-bottom:8px; margin-bottom:8px; }
+.stage > .shd b{ font-family:var(--f-display); font-size:20px; }
+.stage > .shd span{ font-size:14px; color:var(--ink-soft); }
+.stage.wallst > .shd{ border-bottom-color:var(--amber); }
+.step{ display:grid; grid-template-columns:44px minmax(0,1fr); gap:0 14px; padding:18px 0; border-bottom:1px solid var(--line); }
+.step .num{ font-family:var(--f-display); font-weight:700; font-size:15px; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:var(--accent-tint); color:var(--accent-ink); }
+.step h3{ margin-top:4px; }
+.step p:last-child{ margin-bottom:0; }
+.meta{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
+.meta div{ border-radius:10px; padding:10px 14px; font-size:14px; line-height:1.45; }
+.meta .plan{ background:var(--engine-tint); }
+.meta .us{ background:var(--accent-tint); color:var(--accent-ink); }
+.meta b{ display:block; font-family:var(--f-display); font-size:12px; letter-spacing:.06em; text-transform:uppercase; margin-bottom:3px; }
+.meta .plan b{ color:var(--ink-soft); }
+
+/* HTML figure: coverage matrix with full, part and none marks */
+.cov th,.cov td{ text-align:center; padding:10px 8px; }
+.cov thead th{ vertical-align:bottom; line-height:1.3; }
+.cov th[scope="row"],.cov thead th:first-child{ text-align:left; }
+.cov tr.us-row th,.cov tr.us-row td{ background:var(--accent-tint); }
+.mk{ display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:-1px; }
+.mk.full{ background:var(--green); }
+.mk.part{ background:linear-gradient(90deg,var(--amber) 50%,transparent 50%); border:1.5px solid var(--amber); }
+.mk.none{ border:1.5px solid var(--ink-soft); }
+
+/* Interactive two-axis map */
+.dot{ cursor:pointer; outline:none; }
+.dot .ring{ stroke:transparent; stroke-width:3; fill:none; }
+.dot .solid{ fill:var(--accent); }
+.dot .hollow{ fill:var(--svg-bg); stroke:var(--amber); stroke-width:2.2; }
+.dot .num{ font-family:var(--f-mono); font-size:10px; font-weight:600; text-anchor:middle; }
+.dot .solid + .num{ fill:var(--svg-bg); }
+.dot .hollow + .num{ fill:var(--amber-ink); }
+.dot:hover .ring,.dot:focus-visible .ring,.dot.sel .ring{ stroke:var(--accent); }
+.dot text.lab{ font-size:12.5px; }
+.panel{ border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:0 10px 10px 0; padding:12px 14px; margin-top:10px; background:var(--accent-tint); min-height:92px; }
+.panel .lbl{ display:block; margin-bottom:4px; }
+.panel p{ margin-bottom:6px; font-size:14.5px; }
+.panel p:last-child{ margin-bottom:0; }
+.legend{ display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13.5px; color:var(--ink-soft); margin-top:8px; }
+.legend .l-solid::before,.legend .l-hollow::before{ content:""; display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+.legend .l-solid::before{ background:var(--accent); }
+.legend .l-hollow::before{ border:2px solid var(--amber); background:var(--svg-bg); }
+.hint{ font-style:italic; font-size:14.5px; color:var(--ink-soft); margin:18px 0 -8px; display:flex; align-items:center; gap:8px; }
+.hint-mark{ width:12px; height:12px; border-radius:50%; border:2px solid var(--accent); flex:none; }
+
+/* Catalogue entries */
+.meaning{ margin:32px 0 36px; }
+.meaning h3{ padding-top:20px; border-top:1px solid var(--line); margin-top:0; }
+.glance{ font-family:var(--f-mono); font-size:12px; color:var(--ink-soft); margin:0 0 12px; display:flex; flex-wrap:wrap; column-gap:18px; row-gap:2px; }
+.glance i{ font-style:normal; }
+.glance span{ color:var(--accent); font-weight:600; text-transform:uppercase; letter-spacing:.08em; font-size:11px; margin-right:5px; }
+.lbl{ font-family:var(--f-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+.verdict{ display:inline-block; font-family:var(--f-mono); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:1px 8px; border-radius:999px; margin-right:6px; vertical-align:1px; }
+.v-sig{ background:var(--green-tint); color:var(--green-ink); }
+.v-mix{ background:var(--accent-tint); color:var(--accent-ink); }
+.v-mkt{ background:var(--amber-tint); color:var(--amber-ink); }
+.tag{ display:inline-block; font-family:var(--f-mono); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--amber-ink); background:var(--amber-tint); border-radius:999px; padding:1px 8px; vertical-align:3px; margin-left:6px; }
+.st{ display:inline-block; font-family:var(--f-mono); font-size:12px; font-weight:500; padding:1px 7px; border-radius:999px; white-space:nowrap; vertical-align:1px; }
+.st-now{ background:var(--green-tint); color:var(--green-ink); }
+.st-new{ background:var(--accent-tint); color:var(--accent-ink); }
+.ask{ border-left:3px solid var(--amber); background:var(--amber-tint); padding:9px 13px; margin:10px 0 4px; font-size:14.5px; border-radius:0 8px 8px 0; }
+.ask .lbl{ color:var(--amber-ink); margin-right:6px; }
+.hook{ border-left:3px solid var(--accent); background:var(--accent-tint); padding:12px 14px; margin-top:14px; font-size:15px; border-radius:0 8px 8px 0; }
+.hook p:last-child{ margin-bottom:0; }
+
+/* Sources and footer */
+.ref{ font-size:14.5px; padding-left:20px; display:flex; flex-direction:column; gap:6px; }
+.srcnote{ font-size:13.5px; color:var(--ink-soft); }
+footer{ margin-top:64px; padding-top:18px; border-top:1px solid var(--line); color:var(--ink-soft); font-size:13px; }
+footer p{ margin:0 0 4px; }
+.updated{ font-family:var(--f-mono); font-size:12px; }
+
+/* Under 900px: the sidebar becomes a sticky menu bar */
+.toc-toggle{ display:none; }
+@media (max-width:899px){
+  .layout{ display:block; padding:0 max(16px,env(safe-area-inset-right,0px)) 72px max(16px,env(safe-area-inset-left,0px)); }
+  html{ scroll-padding-top:calc(60px + env(safe-area-inset-top,0px)); }
+  .sidebar{ position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:var(--paper); border-bottom:1px solid var(--line); margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 28px calc(-1 * max(16px,env(safe-area-inset-left,0px))); padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px)); }
+  .toc-toggle{ display:flex; align-items:center; gap:10px; width:100%; min-height:44px; background:none; border:none; color:var(--ink); font:inherit; font-size:14px; padding:12px 0; cursor:pointer; text-align:left; }
+  .toc-toggle-label{ font-family:var(--f-mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft); }
+  .toc-current{ margin-left:auto; font-size:13px; color:var(--accent); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%; }
+  .burger{ position:relative; width:20px; height:14px; flex:none; }
+  .burger span{ position:absolute; left:0; width:20px; height:2px; background:var(--ink); border-radius:1px; transition:transform .2s ease,opacity .2s ease; }
+  .burger span:nth-child(1){ top:0; } .burger span:nth-child(2){ top:6px; } .burger span:nth-child(3){ top:12px; }
+  .sidebar.open .burger span:nth-child(1){ transform:translateY(6px) rotate(45deg); }
+  .sidebar.open .burger span:nth-child(2){ opacity:0; }
+  .sidebar.open .burger span:nth-child(3){ transform:translateY(-6px) rotate(-45deg); }
+  .sidebar .toc{ display:none; position:static; padding:0 0 14px; max-height:calc(70vh - env(safe-area-inset-top,0px)); }
+  .sidebar .toc-title{ display:none; }
+  .sidebar.open .toc{ display:block; }
+  .toc a.t{ font-size:14.5px; padding:5px 0; }
+  .toc a.t.sub{ font-size:14px; }
+  h2{ margin-top:48px; }
+}
+@media (max-width:860px){
+  .journey{ display:flex; flex-direction:column; }
+  .journey .lane,.journey .corner{ display:none; }
+  .journey .hd{ margin-top:10px; }
+  .journey .c::before{ content:attr(data-l); display:block; font-family:var(--f-display); font-weight:600; font-size:12px; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:2px; }
+  .journey .s1{ order:1; } .journey .s2{ order:2; } .journey .s3{ order:3; } .journey .s4{ order:4; } .journey .s5{ order:5; }
+  .meta{ grid-template-columns:minmax(0,1fr); }
+  .step{ grid-template-columns:minmax(0,1fr); gap:8px; }
+}
+@media (max-width:520px){ body{ font-size:15px; } .lead{ font-size:17.5px; } }
+@media (prefers-reduced-motion:reduce){ html{ scroll-behavior:auto; } .burger span{ transition:none; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar" id="sidebar">
+  <button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc">
+    <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>
+    <span class="toc-toggle-label">Contents</span>
+    <span class="toc-current" id="tocCurrent"></span>
+  </button>
+  <nav class="toc" id="toc" aria-label="Contents">
+    <div class="toc-title">Contents</div>
+    <a class="t" href="#terms"><span class="k"></span>Terms used below</a>
+    <a class="t" href="#s1"><span class="k">1</span>One metric, many answers</a>
+    <a class="t" href="#s2"><span class="k">2</span>Layer 1: the model file</a>
+    <a class="t sub" href="#s2-1">2.1 Datasets, fields, sources</a>
+    <a class="t sub" href="#s2-2">2.2 Metrics and their scope</a>
+    <a class="t sub" href="#s2-3">2.3 Relationships</a>
+    <a class="t sub" href="#s2-4">2.4 The expression language</a>
+    <a class="t sub" href="#s2-5">2.5 Dialects and extensions</a>
+    <a class="t" href="#s3"><span class="k">3</span>Layer 2: measures and AGG</a>
+    <a class="t sub" href="#s3-1">3.1 The measure type</a>
+    <a class="t sub" href="#s3-2">3.2 Row identity and input set</a>
+    <a class="t sub" href="#s3-3">3.3 The guarantees</a>
+    <a class="t sub" href="#s3-4">3.4 How an engine computes it</a>
+    <a class="t sub" href="#s3-5">3.5 Metrics across facts</a>
+    <a class="t sub" href="#s3-6">3.6 Discovery</a>
+    <a class="t" href="#s4"><span class="k">4</span>Layer 3: the wide table</a>
+    <a class="t" href="#s5"><span class="k">5</span>Layer 4: the ontology</a>
+    <a class="t" href="#s6"><span class="k">6</span>What an engine must do</a>
+    <a class="t" href="#s7"><span class="k">7</span>How the repository tests it</a>
+    <a class="t" href="#s8"><span class="k">8</span>Where Ossie sits</a>
+    <a class="t" href="#view"><span class="k">9</span>The author's view</a>
+    <a class="t" href="#apx-a"><span class="k">A</span>Sources</a>
+  </nav>
+</aside>
+
+<main>
+<div class="eyebrow">CTO's Desk</div>
+<h1>Apache Ossie, layer by layer: the spec, the engine and the tests</h1>
+<p class="byline">Field guide · 1 December 2026 · Animesh Kumar</p>
+<p class="lead">Apache Ossie is a model file plus a query contract. The model file makes metric definitions portable between tools. The query contract makes their results correct when a query joins tables. This guide traces one small invented shop through all four layers, then lists what an engine must do and how the repository tests it.</p>
+
+<div class="callout">
+  <span class="label">In short</span>
+  <ul>
+    <li>Shared metric definitions are not enough, because each tool evaluates them in its own way across joins (<a href="#s1">section 1</a>).</li>
+    <li>Layer 1 is a YAML or JSON file of datasets, fields, metrics and many-to-one relationships, written in a portable SQL subset (<a href="#s2">section 2</a>).</li>
+    <li>Layer 2 turns each metric into a measure column that only <code>AGG()</code> can read, and <code>AGG()</code> counts each source row once per group (<a href="#s3">section 3</a>).</li>
+    <li>Layer 3 lets a client ask for dimensions and metrics without SQL, and an equivalent Layer 2 query defines its answer (<a href="#s4">section 4</a>).</li>
+    <li>Layers 2 and 3 each define conformance, and the repository tests them with golden-file cases on DuckDB (<a href="#s6">section 6</a>, <a href="#s7">section 7</a>).</li>
+    <li>The author's view is still open. It forms after this draft is read (<a href="#view">section 9</a>).</li>
+  </ul>
+</div>
+
+<div class="seam"><strong>Who this is for:</strong> engineers who may build an Ossie engine, or judge whether a product supports Ossie. Read <a href="#s1">sections 1</a> to <a href="#s3">3</a> for the core idea, <a href="#s6">section 6</a> for the engine duties, and <a href="#s7">section 7</a> to run the tests. This page explains version 0.3.0.dev0 of the spec. It is not a replacement for the spec, and it does not cover installation.</div>
+
+<h2 id="terms">Terms used below</h2>
+<div class="tbl"><table class="terms">
+  <tr><th scope="row">Semantic layer</th><td>Software that holds shared business definitions, such as revenue, over database tables.</td></tr>
+  <tr><th scope="row">Dataset</th><td>A logical table in an Ossie model, mapped to one physical table, view or query.</td></tr>
+  <tr><th scope="row">Field</th><td>A row-level column of a dataset, used to group and filter.</td></tr>
+  <tr><th scope="row">Metric</th><td>A named aggregate formula, such as <code>SUM(amount)</code>.</td></tr>
+  <tr><th scope="row">Measure</th><td>A column that holds an unevaluated metric instead of a value.</td></tr>
+  <tr><th scope="row">Row identity</th><td>The key that tells one source row of a measure from another.</td></tr>
+  <tr><th scope="row">Fan-out</th><td>A join repeats a row, so a plain sum counts it twice.</td></tr>
+  <tr><th scope="row">Chasm trap</th><td>Two fact tables joined through a shared key multiply each other's rows.</td></tr>
+  <tr><th scope="row">Engine</th><td>The software that runs queries against an Ossie model.</td></tr>
+  <tr><th scope="row">Lowering</th><td>Rewriting a request in one layer as a query in a lower layer.</td></tr>
+  <tr><th scope="row">Conformance</th><td>Meeting every rule that a layer's spec says an engine must meet.</td></tr>
+</table></div>
+
+<h2 id="s1"><span class="n">1</span>One metric, many answers</h2>
+<p>Every BI tool, notebook and AI agent that reports revenue needs a definition of revenue. Today each tool keeps its own copy. The copies drift, and two dashboards show two numbers for the same question. Ossie started as a way to move one definition between tools (<a href="https://finance.yahoo.com/news/snowflake-salesforce-dbt-labs-more-130100051.html?.tsrc=rss">Snowflake press release</a>, Sep 2025).</p>
+<p>A shared definition does not settle the number, though. The Layer 2 spec states the gap directly. Plain SQL across joined tables silently double counts, and each tool computes a metric its own way (<a href="https://github.com/apache/ossie">Ossie, relational_semantics.md</a>, Dec 2026). The rest of this page uses one invented example to show the gap and each layer's answer to it.</p>
+
+<figure class="figure" id="fig-shop" data-example>
+  <p class="ftitle">The invented shop used on every figure below</p>
+  <p class="fsub">Three tables. Each order and each ticket belongs to one customer.</p>
+  <div class="tbl"><table>
+    <tr><th>orders</th><th>customer_id</th><th>amount</th><th></th><th>customers</th><th>region</th><th></th><th>tickets</th><th>customer_id</th></tr>
+    <tr><td>o1</td><td>A</td><td>100</td><td></td><td>A</td><td>West</td><td></td><td>t1</td><td>A</td></tr>
+    <tr><td>o2</td><td>A</td><td>50</td><td></td><td>B</td><td>East</td><td></td><td>t2</td><td>A</td></tr>
+    <tr><td>o3</td><td>B</td><td>200</td><td></td><td>C</td><td>North</td><td></td><td>t3</td><td>B</td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>t4</td><td>C</td></tr>
+  </table></div>
+  <figcaption>Customer A has two orders and two tickets, and that pairing is where the trouble starts.</figcaption>
+</figure>
+
+<p data-example>Ask for revenue and ticket count per customer. The true answer for customer A is 150 in revenue and 2 tickets. A tool that joins orders to tickets on the customer gets four rows for A, because it pairs every order with every ticket. A plain <code>SUM(amount)</code> then returns 300, and <code>COUNT(*)</code> returns 4. Nothing fails, and nothing warns the user.</p>
+<p>Ossie answers this problem in layers, and a team can adopt each layer on its own (<a href="https://github.com/apache/ossie">Ossie, spec_layers.md</a>, Dec 2026). The author reads the layers as a staircase, each closing a gap that the step before leaves open. That framing is the author's, not the spec's.</p>
+
+<figure class="diag" id="fig-stairs">
+  <p class="ftitle">Each layer closes a gap that the layer below leaves</p>
+  <p class="fsub">The author's reading, not the spec's. Amber text above a step names what that step still lacks.</p>
+  <div class="diag-scroll">
+<svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five steps. Each tool alone keeps its own definitions. Layer 1 shares definitions but has no rule for joins. Layer 2 adds AGG, correct across joins, but the client must write SQL. Layer 3 lets the client ask without SQL but has no business concepts. Layer 4 adds an ontology of concepts.">
+  <defs><marker id="ah-st" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs>
+  <g font-size="11.5">
+    <text x="24" y="214" class="t-am">definitions differ</text>
+    <text x="162" y="180" class="t-am">no rule for joins</text>
+    <text x="300" y="146" class="t-am">client writes SQL</text>
+    <text x="438" y="112" class="t-am">no business concepts</text>
+    <text x="576" y="78" class="t-s">optional, separate</text>
+  </g>
+  <rect x="24" y="222" width="124" height="56" rx="7" class="bx-n"/>
+  <rect x="162" y="188" width="124" height="90" rx="7" class="bx-a"/>
+  <rect x="300" y="154" width="124" height="124" rx="7" class="bx-a"/>
+  <rect x="438" y="120" width="124" height="158" rx="7" class="bx-a"/>
+  <rect x="576" y="86" width="124" height="192" rx="7" class="bx-a"/>
+  <g font-size="13.5" font-weight="600">
+    <text x="36" y="246">Each tool alone</text>
+    <text x="174" y="212" class="t-a">1 Model file</text>
+    <text x="312" y="178" class="t-a">2 AGG in SQL</text>
+    <text x="450" y="144" class="t-a">3 Wide table</text>
+    <text x="588" y="110" class="t-a">4 Ontology</text>
+  </g>
+  <g font-size="12" class="t-s">
+    <text x="36" y="266" class="t-s">its own revenue</text>
+    <text x="174" y="232" class="t-s">shared definitions</text>
+    <text x="312" y="198" class="t-s">no double counts</text>
+    <text x="450" y="164" class="t-s">asks without SQL</text>
+    <text x="588" y="130" class="t-s">business concepts</text>
+  </g>
+  <g font-size="11" letter-spacing="1">
+    <text x="174" y="256" class="mono t-a">SECTION 2</text>
+    <text x="312" y="222" class="mono t-a">SECTION 3</text>
+    <text x="450" y="188" class="mono t-a">SECTION 4</text>
+    <text x="588" y="154" class="mono t-a">SECTION 5</text>
+  </g>
+  <line class="ln" x1="24" y1="300" x2="694" y2="300" marker-end="url(#ah-st)"/>
+  <text x="24" y="322" font-size="11.5" class="mono t-s" letter-spacing="1.2">MORE IS DEFINED BEFORE ANY QUERY RUNS</text>
+</svg>
+  </div>
+  <figcaption>Layer 3 builds on Layer 2, but Layer 4 is a separate workstream beside them, not a step above them.</figcaption>
+</figure>
+<p>Layer 1 is the file that every tool reads. Layer 2 is the SQL contract that makes the numbers right. Layer 3 is a simpler request format for clients that do not write SQL. Layer 4 is a separate ontology workstream for business concepts that SQL does not express (<a href="https://github.com/apache/ossie">Ossie, spec_layers.md</a>, Dec 2026).</p>
+
+<h2 id="s2"><span class="n">2</span>Layer 1: the model file</h2>
+<p>A Layer 1 document is one YAML or JSON file that describes one semantic model. It must have a <code>version</code>, a <code>name</code> and a non-empty list of <code>datasets</code>. It can also have <code>relationships</code>, model-level <code>metrics</code>, a <code>description</code>, <code>ai_context</code> and <code>nonportable_extensions</code> (<a href="https://github.com/apache/ossie">Ossie, spec.md</a>, Dec 2026). The file below describes the shop. It passes the repository's validator.</p>
+
+<figure class="figure" id="fig-yaml" data-example>
+  <p class="ftitle">The shop as an Ossie model file</p>
+  <p class="fsub">Read it from the top: three datasets, two relationships, one model-level metric.</p>
+<pre><code>version: "0.3.0.dev0"
+name: shop
+datasets:
+  - name: customers
+    source: shop.public.customers
+    primary_key: [customer_id]
+    fields:
+      - { name: customer_id, datatype: String, expression: { sql: customer_id } }
+      - { name: region,      datatype: String, expression: { sql: region } }
+  - name: orders
+    source: shop.public.orders
+    primary_key: [order_id]
+    fields:
+      - { name: order_id,    datatype: String,  expression: { sql: order_id } }
+      - { name: customer_id, datatype: String,  expression: { sql: customer_id } }
+      - { name: amount,      datatype: Decimal, expression: { sql: amount } }
+    metrics:
+      - { name: total_revenue, datatype: Decimal, expression: { sql: SUM(amount) } }
+  - name: tickets
+    source: shop.public.tickets
+    primary_key: [ticket_id]
+    fields:
+      - { name: ticket_id,   datatype: String, expression: { sql: ticket_id } }
+      - { name: customer_id, datatype: String, expression: { sql: customer_id } }
+    metrics:
+      - { name: ticket_count, datatype: Integer, expression: { sql: COUNT(*) } }
+relationships:
+  - { name: orders_to_customers, from: orders, to: customers,
+      from_columns: [customer_id], to_columns: [customer_id] }
+  - { name: tickets_to_customers, from: tickets, to: customers,
+      from_columns: [customer_id], to_columns: [customer_id] }
+metrics:
+  - name: revenue_per_ticket
+    expression: { sql: AGG(orders.total_revenue) / AGG(tickets.ticket_count) }</code></pre>
+  <figcaption>Nothing in the file says how to join tables for a query, and that silence is deliberate.</figcaption>
+</figure>
+
+<p>The silence matters. The layers overview says that Layer 1 expressions mean what the same SQL means over one table. It also says that Layer 1 does not define how expressions are evaluated across several datasets (<a href="https://github.com/apache/ossie">Ossie, spec_layers.md</a>, Dec 2026). Layers 2 and 3 define that.</p>
+
+<h3 id="s2-1"><span class="n">2.1</span>Datasets, fields and sources</h3>
+<p>A dataset is a logical table. Its <code>source</code> names a physical table, a view or a SQL query. Its optional <code>primary_key</code> lists the fields that identify a row, and <code>unique_keys</code> lists other keys (<a href="https://github.com/apache/ossie">Ossie, spec.md</a>, Dec 2026). The primary key looks optional here, but <a href="#s3-2">section 3.2</a> shows why an engine needs it.</p>
+<p>A field is a row-level column. Its expression is scalar SQL over the columns of the source, such as <code>customer_id</code> or <code>first_name || ' ' || last_name</code>. A field expression cannot use an aggregate, and it cannot refer to another field. A field can carry a <code>datatype</code> from a set list (String, Integer, Decimal, Float, Boolean, Date, Time, DateTime, DateTimeTz, Opaque) and a <code>dimension</code> object with an <code>is_time</code> flag.</p>
+<p>Names resolve at three levels. Source columns are what the table holds, and the file does not declare them. Fields are declared names over those columns. Metrics aggregate fields. This version does not support a dataset whose source is another dataset (<a href="https://github.com/apache/ossie">Ossie, spec.md</a>, Dec 2026).</p>
+
+<h3 id="s2-2"><span class="n">2.2</span>Metrics and their scope</h3>
+<p>A metric can live in two places, and the place sets what its expression can name. A dataset-scoped metric sits under <code>datasets[].metrics</code>. It names its own dataset's fields by single-part name, such as <code>SUM(amount)</code>, and it can name source columns as <code>source.column</code>. A model-scoped metric sits in the root <code>metrics</code> list. It names fields as <code>dataset.field</code> and can combine datasets (<a href="https://github.com/apache/ossie">Ossie, spec.md</a>, Dec 2026).</p>
+<p>A model-scoped metric can reuse a dataset-scoped metric only through <code>AGG(dataset.metric)</code>. No other metric-to-metric reference is allowed in this version. In the shop file, <code>revenue_per_ticket</code> divides <code>AGG(orders.total_revenue)</code> by <code>AGG(tickets.ticket_count)</code>. The figure shows where each metric lives.</p>
+
+<figure class="diag" id="fig-scope">
+  <p class="ftitle">Dataset metrics live on one table, model metrics span tables</p>
+  <p class="fsub">Boxes are datasets. Solid lines are many-to-one relationships. Dashed blue lines are AGG references.</p>
+  <div class="diag-scroll">
+<svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three datasets. Orders and tickets each point to customers through a many-to-one relationship. Orders holds total_revenue and tickets holds ticket_count. The model-scoped metric revenue_per_ticket sits above and reads both through AGG.">
+  <defs><marker id="ah-sc" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs>
+  <rect x="220" y="24" width="280" height="56" rx="9" class="bx-am"/>
+  <text x="360" y="48" font-size="13.5" font-weight="600" text-anchor="middle">revenue_per_ticket</text>
+  <text x="360" y="68" font-size="11.5" text-anchor="middle" class="mono t-am">MODEL-SCOPED METRIC</text>
+  <rect x="24" y="150" width="200" height="150" rx="9" class="bx-a"/>
+  <rect x="260" y="150" width="200" height="150" rx="9" class="bx-n"/>
+  <rect x="496" y="150" width="200" height="150" rx="9" class="bx-a"/>
+  <g font-size="13.5" font-weight="600">
+    <text x="40" y="176" class="t-a">orders</text>
+    <text x="276" y="176">customers</text>
+    <text x="512" y="176" class="t-a">tickets</text>
+  </g>
+  <g font-size="12" class="t-s">
+    <text x="40" y="198" class="t-s">key: order_id</text>
+    <text x="40" y="216" class="t-s">fields: customer_id, amount</text>
+    <text x="276" y="198" class="t-s">key: customer_id</text>
+    <text x="276" y="216" class="t-s">field: region</text>
+    <text x="276" y="252" class="t-s">no metric</text>
+    <text x="512" y="198" class="t-s">key: ticket_id</text>
+    <text x="512" y="216" class="t-s">field: customer_id</text>
+  </g>
+  <rect x="36" y="236" width="176" height="48" rx="7" class="bx-w"/>
+  <text x="48" y="256" font-size="12.5" font-weight="600">total_revenue</text>
+  <text x="48" y="274" font-size="11.5" class="mono t-s">SUM(amount)</text>
+  <rect x="508" y="236" width="176" height="48" rx="7" class="bx-w"/>
+  <text x="520" y="256" font-size="12.5" font-weight="600">ticket_count</text>
+  <text x="520" y="274" font-size="11.5" class="mono t-s">COUNT(*)</text>
+  <line class="ln" x1="224" y1="225" x2="255" y2="225" marker-end="url(#ah-sc)"/>
+  <line class="ln" x1="496" y1="225" x2="465" y2="225" marker-end="url(#ah-sc)"/>
+  <line class="ln-a" stroke-dasharray="6 5" x1="260" y1="82" x2="130" y2="146"/>
+  <line class="ln-a" stroke-dasharray="6 5" x1="460" y1="82" x2="590" y2="146"/>
+  <text x="206" y="104" font-size="11.5" text-anchor="end" class="mono t-a">AGG(orders.total_revenue)</text>
+  <text x="514" y="104" font-size="11.5" class="mono t-a">AGG(tickets.ticket_count)</text>
+  <text x="24" y="320" font-size="11.5" class="mono t-s" letter-spacing="1">ARROWS POINT FROM THE MANY SIDE TO THE ONE SIDE</text>
+</svg>
+  </div>
+  <figcaption>The model-scoped metric never reads raw columns, only the two dataset metrics through AGG.</figcaption>
+</figure>
+<p>The two scopes are not equal in the query layers. Layer 2 exposes each dataset-scoped metric as a measure column on its dataset. Model-scoped metrics have no declared home relation, so Layer 2 does not expose them as columns (<a href="#s3-5">section 3.5</a>). Layer 3 can still evaluate them (<a href="#s4">section 4</a>).</p>
+
+<h3 id="s2-3"><span class="n">2.3</span>Relationships</h3>
+<p>A relationship joins two datasets on equal fields. <code>from</code> is the many side and <code>to</code> is the one side, so each order points to one customer. <code>from_columns</code> and <code>to_columns</code> name fields, not source columns, in matching order. A composite key lists several fields on each side (<a href="https://github.com/apache/ossie">Ossie, spec.md</a>, Dec 2026). A relationship says which joins make sense. It does not say which join a query must use.</p>
+
+<h3 id="s2-4"><span class="n">2.4</span>The expression language</h3>
+<p>Every expression in the file uses <code>OSSIE_SQL_2026</code>, a portable SQL subset. It is based on ANSI SQL:2003 Core, plus the <code>FILTER (WHERE ...)</code> clause on aggregates (<a href="https://github.com/apache/ossie">Ossie, expression_language.md</a>, Dec 2026). The goal is that one expression gives the same result on every conforming engine.</p>
+<p>An expression is a fragment, not a query. It cannot contain <code>SELECT</code>, <code>FROM</code>, <code>JOIN</code>, <code>GROUP BY</code>, <code>WHERE</code>, subqueries or set operators. The language reserves two function names for the query layers: <code>AGG</code> evaluates a measure, and <code>METRIC</code> defines one. A metric expression can call <code>AGG</code> only in the two forms of <a href="#s2-2">section 2.2</a> and <a href="#s3-5">section 3.5</a>. No expression can call <code>METRIC</code>.</p>
+<p>The spec labels each function. An engine must support every REQUIRED function, such as <code>SUM</code>, <code>CASE</code>, <code>CAST</code>, date truncation and window ranking. The spec recommends RECOMMENDED functions, such as approximate counts and regular expressions, and marks a few as EXPERIMENTAL. Anything else is a vendor extension.</p>
+
+<h3 id="s2-5"><span class="n">2.5</span>Dialects, extensions and AI context</h3>
+<p>An expression object has a portable <code>sql</code> string and an optional <code>dialects</code> list with vendor versions, such as a BigQuery <code>SAFE_DIVIDE</code>. Either one can stand alone. If the file has both a top-level <code>sql</code> and an <code>OSSIE_SQL_2026</code> entry in <code>dialects</code>, the top-level <code>sql</code> wins. Ossie defines the meaning of <code>OSSIE_SQL_2026</code> only, and an engine can ignore other dialects (<a href="https://github.com/apache/ossie">Ossie, spec.md</a>, Dec 2026).</p>
+<p><code>nonportable_extensions</code> carries vendor state through a round trip, as a <code>vendor_name</code> and a free <code>data</code> object. A consumer must keep data that it does not understand. Portable behavior must never depend on it. <code>ai_context</code> holds synonyms, instructions and examples for AI tools, and it does not change query results.</p>
+
+<h2 id="s3"><span class="n">3</span>Layer 2: measures and AGG</h2>
+<p>Layer 2 is a SQL interface to the model. The engine exposes each dataset as a relation, a table that a tool can query. The relation's columns are the dataset's fields and its dataset-scoped metrics. The tool writes ordinary SQL with one change: it writes <code>AGG(total_revenue)</code> where it once wrote <code>SUM(amount)</code> (<a href="https://github.com/apache/ossie">Ossie, relational_semantics.md</a>, Dec 2026).</p>
+<p>The idea comes from the paper Measures in SQL by Julian Hyde and John Fremlin of Google. The paper argues that plain SQL cannot hold a reusable calculation, because a column holds values, not formulas (<a href="https://arxiv.org/abs/2406.00251v2">arXiv</a>, Jun 2024). Ossie names its function <code>AGG</code>, where the paper uses <code>AGGREGATE</code>.</p>
+<p>Here is the shop query from <a href="#s1">section 1</a>, written for Layer 2:</p>
+<pre data-example><code>SELECT o.customer_id, AGG(o.total_revenue), AGG(t.ticket_count)
+FROM   shop.orders o
+JOIN   shop.tickets t ON o.customer_id = t.customer_id
+GROUP BY o.customer_id;</code></pre>
+<p data-example>The join is the same join that gave 300. The answer is now 150 and 2 for customer A, and 200 and 1 for customer B. The figure traces both evaluations over the same four joined rows.</p>
+
+<figure class="diag" id="fig-agg">
+  <p class="ftitle">SUM counts joined rows, AGG counts source rows</p>
+  <p class="fsub">Top: a plain SUM over the join. Bottom: AGG over the same rows. Amber is wrong, green is right.</p>
+  <div class="diag-scroll">
+<svg viewBox="0 0 720 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Customer A has four joined rows. A plain SUM adds all four amounts and returns 300. AGG keeps one row per order, o1 and o2, and returns 150.">
+  <defs><marker id="ah-ag" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs>
+  <text x="24" y="28" font-size="12" class="mono t-s" letter-spacing="1.2">CUSTOMER A, JOINED</text>
+  <rect x="24" y="40" width="180" height="140" rx="8" class="bx-w"/>
+  <g font-size="12.5" class="mono">
+    <text x="38" y="66" class="mono">o1 + t1   100</text>
+    <text x="38" y="94" class="mono">o1 + t2   100</text>
+    <text x="38" y="122" class="mono">o2 + t1    50</text>
+    <text x="38" y="150" class="mono">o2 + t2    50</text>
+  </g>
+  <text x="38" y="172" font-size="11" class="mono t-s">4 ROWS, 2 ORDERS</text>
+  <text x="250" y="28" font-size="12" class="mono t-am" letter-spacing="1.2">PLAIN SQL: SUM(amount)</text>
+  <rect x="250" y="40" width="250" height="60" rx="8" class="bx-am"/>
+  <text x="264" y="66" font-size="12.5">Adds every joined row</text>
+  <text x="264" y="86" font-size="12" class="mono t-am">100+100+50+50</text>
+  <rect x="540" y="40" width="156" height="60" rx="8" class="bx-am"/>
+  <text x="554" y="66" font-size="13.5" font-weight="600">300</text>
+  <text x="554" y="86" font-size="11.5" class="t-am">wrong, true value 150</text>
+  <text x="250" y="140" font-size="12" class="mono t-g" letter-spacing="1.2">LAYER 2: AGG(total_revenue)</text>
+  <rect x="250" y="152" width="250" height="100" rx="8" class="bx-w"/>
+  <text x="264" y="176" font-size="12.5">1. Keep one row per order_id</text>
+  <text x="264" y="196" font-size="12" class="mono t-s">o1 100, o2 50</text>
+  <text x="264" y="222" font-size="12.5">2. Run SUM on those rows</text>
+  <text x="264" y="242" font-size="12" class="mono t-s">100+50</text>
+  <rect x="540" y="172" width="156" height="60" rx="8" class="bx-g"/>
+  <text x="554" y="198" font-size="13.5" font-weight="600">150</text>
+  <text x="554" y="218" font-size="11.5" class="t-g">right</text>
+  <line class="ln" x1="204" y1="80" x2="246" y2="70" marker-end="url(#ah-ag)"/>
+  <line class="ln" x1="204" y1="140" x2="246" y2="190" marker-end="url(#ah-ag)"/>
+  <line class="ln" x1="500" y1="70" x2="536" y2="70" marker-end="url(#ah-ag)"/>
+  <line class="ln" x1="500" y1="202" x2="536" y2="202" marker-end="url(#ah-ag)"/>
+  <text x="24" y="292" font-size="12" class="t-s">The formula is the same in both paths. Only the input rows differ.</text>
+  <text x="24" y="316" font-size="12" class="t-s">Tickets follow the same rule: t1 and t2 count once each, so the count is 2.</text>
+  <text x="24" y="344" font-size="11.5" class="mono t-s" letter-spacing="1">VALUES FROM THE INVENTED SHOP</text>
+</svg>
+  </div>
+  <figcaption>The amber path is what any tool gets when it runs the Layer 1 formula itself over a join.</figcaption>
+</figure>
+<p>Layer 2 moves the work. Without Layer 2, each tool reads the formula and runs it. Each tool then guards against double counting in its own way, or not at all. With Layer 2, the tool only names the measure, and the engine runs the formula. The spec states the principle: a consumer references a measure by name and never rebuilds its computation (<a href="https://github.com/apache/ossie">Ossie, relational_semantics.md</a>, Dec 2026).</p>
+
+<h3 id="s3-1"><span class="n">3.1</span>The measure type and its two rules</h3>
+<p>A measure column has its own type. For each scalar type <code>T</code>, there is a type <code>T measure</code>, an aggregate that is not yet evaluated. <code>T measure</code> is not a kind of <code>T</code>, and two rules keep the two apart:</p>
+<ul>
+  <li>Rule R1: no SQL operator or function takes a measure. A measure cannot be in arithmetic, a <code>WHERE</code>, join or <code>HAVING</code> condition, or a <code>GROUP BY</code> key.</li>
+  <li>Rule R2: <code>AGG()</code> is the only operation that turns <code>T measure</code> into <code>T</code>, and it is valid only where an aggregate is valid.</li>
+  <li>Consequence: <code>total_revenue + 1</code> and <code>GROUP BY total_revenue</code> are errors at analysis time. <code>AGG(a + b)</code> is also an error, so a query writes <code>AGG(a) + AGG(b)</code>.</li>
+</ul>
+<p>These rules close every path around <code>AGG()</code>. A tool cannot add, group or filter a measure by mistake, so the engine always applies the counting rule below. A measure can still pass through a select list, a subquery, a CTE or a view unchanged (<a href="https://github.com/apache/ossie">Ossie, relational_semantics.md</a>, Dec 2026).</p>
+<p>A query can also define a measure. <code>METRIC(SUM(o_totalprice)) AS total_revenue</code> in a view's select list creates a measure column. <code>METRIC</code> keeps its operand unevaluated. A dataset-scoped metric in the model file is exactly such a measure: its expression is the operand of <code>METRIC()</code>. A measure defined from other measures, such as <code>METRIC(AGG(total_revenue) / COUNT(DISTINCT order_id))</code>, is a derived measure.</p>
+
+<h3 id="s3-2"><span class="n">3.2</span>Row identity and the input set</h3>
+<p>The counting rule needs one fact that a plain aggregate does not have: which source row each joined row came from. The spec calls this row identity. Each source row of a measure has a distinct identity. The definition of the measure sets the identity, and a later query cannot change it (<a href="https://github.com/apache/ossie">Ossie, relational_semantics.md</a>, Dec 2026). A dataset's <code>primary_key</code> is the natural source of that identity, which is why the shop file declares <code>order_id</code> and <code>ticket_id</code>.</p>
+<p>The spec then defines evaluation in three steps:</p>
+<ul>
+  <li>Source rows: the rows of the <code>FROM</code> clause where the measure is defined. For <code>total_revenue</code>, these are o1, o2 and o3.</li>
+  <li>Derivation: every later row comes from at most one source row. A join that matches o1 twice makes two rows that both come from o1. The null-padded rows of an outer join come from no source row.</li>
+  <li>Input set: for each output group, the set of source rows that at least one row of the group comes from. For customer A, the input set is {o1, o2}.</li>
+</ul>
+<p><code>AGG(m)</code> runs <code>m</code>'s formula over its input set, each source row once. If the input set is empty, the result is the aggregate's empty-input value: NULL for <code>SUM</code> and <code>AVG</code>, 0 for <code>COUNT</code>. The group itself stays in the result. Customer C has a ticket but no order. A query that starts from tickets, left-joins orders and groups by customer shows C with a NULL revenue.</p>
+
+<h3 id="s3-3"><span class="n">3.3</span>The guarantees: G1, G2 and closure</h3>
+<p>Three guarantees follow from that definition, and a conforming engine must give all three for every measure in every query:</p>
+<ul>
+  <li>G1, slice and dice: a <code>WHERE</code> filter removes source rows from the input set, and <code>GROUP BY</code> sets the level of the result. A measure responds to both like a normal aggregate.</li>
+  <li>G2, no duplication: each source row counts at most once per group, whatever the join type or the other tables. This removes fan-out and the chasm trap.</li>
+  <li>Closure: the groups that a query returns depend on its joins, filters and grouping, never on which measures it selects. <code>SELECT d, AGG(m1)</code> and <code>SELECT d, AGG(m2)</code> return the same values of <code>d</code>.</li>
+</ul>
+<p>The spec ties closure to its first design principle, a transparent relational interface. SQL tools rewrite queries, for example to fold a Top-N subquery into a main query. Those rewrites are safe only if the set of groups does not move when a measure is added (<a href="https://github.com/apache/ossie">Ossie, relational_semantics.md</a>, Dec 2026). The query's joins also stay authoritative: the engine never adds, drops or rewrites a join because of which measures a query selects.</p>
+<p>The operator rules behind these guarantees are short. A join of any type is allowed, on fields only. A measure passes through subqueries, CTEs and views with its type and row identity. <code>UNION</code>, <code>INTERSECT</code>, <code>EXCEPT</code> and <code>DISTINCT</code> are errors on an input that carries an unevaluated measure, because a measure has no value to compare. An aggregated select list accepts a measure only inside <code>AGG()</code>.</p>
+<p>The tool has duties too. It must read measures only through <code>AGG()</code>. It must not add up <code>AGG()</code> results on the client, for example by summing per-state revenue into a national total. To change the grouping, it sends a new query.</p>
+
+<h3 id="s3-4"><span class="n">3.4</span>How an engine can compute it</h3>
+<p>The spec gives one reference strategy. An engine can use any other method, but it must return the same results. The repository's test runner implements this strategy in <code>expander.py</code>, and the CTE names below come from that file (<a href="https://github.com/apache/ossie">Ossie, ost expander</a>, Dec 2026). The figure walks customer A through it.</p>
+
+<figure class="diag" id="fig-ref">
+  <p class="ftitle">The reference strategy keeps one row per key</p>
+  <p class="fsub">Four steps from left to right, with the values for customer A at each step.</p>
+  <div class="diag-scroll">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Step 1, the joined CTE carries the order key with each of four rows. Step 2, the spine lists the distinct groups. Step 3, for group A, a subquery groups by the order key with ANY_VALUE and keeps o1 and o2. Step 4, SUM gives 150.">
+  <defs><marker id="ah-rf" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs>
+  <text x="24" y="28" font-size="12" class="mono t-s" letter-spacing="1.5">REFERENCE STRATEGY, CUSTOMER A</text>
+  <g font-size="12" letter-spacing="1">
+    <text x="24" y="62" class="mono t-a">1 JOINED</text><text x="196" y="62" class="mono t-a">2 SPINE</text><text x="368" y="62" class="mono t-a">3 ONE PER KEY</text><text x="540" y="62" class="mono t-a">4 AGGREGATE</text>
+  </g>
+  <rect x="24" y="72" width="156" height="150" rx="8" class="bx-w"/>
+  <text x="38" y="96" font-size="12.5">Join once. Keep the</text>
+  <text x="38" y="114" font-size="12.5">key k = order_id.</text>
+  <text x="38" y="142" font-size="11.5" class="mono t-s">A o1 100</text>
+  <text x="38" y="160" font-size="11.5" class="mono t-s">A o1 100</text>
+  <text x="38" y="178" font-size="11.5" class="mono t-s">A o2 50</text>
+  <text x="38" y="196" font-size="11.5" class="mono t-s">A o2 50</text>
+  <rect x="196" y="72" width="156" height="150" rx="8" class="bx-w"/>
+  <text x="210" y="96" font-size="12.5">One row per group:</text>
+  <text x="210" y="114" font-size="12.5">SELECT DISTINCT D.</text>
+  <text x="210" y="142" font-size="11.5" class="mono t-s">A</text>
+  <text x="210" y="160" font-size="11.5" class="mono t-s">B</text>
+  <rect x="368" y="72" width="156" height="150" rx="8" class="bx-a"/>
+  <text x="382" y="96" font-size="12.5">Rows of group A,</text>
+  <text x="382" y="114" font-size="12.5">GROUP BY k,</text>
+  <text x="382" y="132" font-size="12.5">ANY_VALUE(amount).</text>
+  <text x="382" y="160" font-size="11.5" class="mono t-a">o1 100</text>
+  <text x="382" y="178" font-size="11.5" class="mono t-a">o2 50</text>
+  <rect x="540" y="72" width="156" height="150" rx="8" class="bx-g"/>
+  <text x="554" y="96" font-size="12.5">SUM over the</text>
+  <text x="554" y="114" font-size="12.5">kept rows.</text>
+  <text x="554" y="150" font-size="13.5" font-weight="600">150</text>
+  <line class="ln" x1="180" y1="147" x2="192" y2="147" marker-end="url(#ah-rf)"/>
+  <line class="ln" x1="352" y1="147" x2="364" y2="147" marker-end="url(#ah-rf)"/>
+  <line class="ln" x1="524" y1="147" x2="536" y2="147" marker-end="url(#ah-rf)"/>
+  <text x="24" y="252" font-size="12" class="t-s">Step 3 drops rows whose key is NULL and matches groups with IS NOT DISTINCT FROM.</text>
+  <text x="24" y="282" font-size="11.5" class="mono t-s" letter-spacing="1">ONE SUBQUERY PER MEASURE · VALUES FROM THE INVENTED SHOP</text>
+</svg>
+  </div>
+  <figcaption>The blue step is the whole trick: duplicates collapse on the key before the formula runs.</figcaption>
+</figure>
+<p>In step 1, a CTE named <code>joined</code> runs the query's joins and filters once. It carries each measure's key. In step 2, a CTE named <code>spine</code> lists each output group once. In step 3, a correlated subquery takes the joined rows of one group and drops rows with a NULL key. It keeps one row per key with <code>ANY_VALUE</code>. In step 4, it runs the aggregate over those rows.</p>
+<p>Each measure gets its own subquery, so revenue and tickets never mix.
+<p><code>ANY_VALUE</code> is safe because the key decides every input of the formula: two rows with the same <code>order_id</code> always hold the same <code>amount</code>. That is why a key must really be unique. The test runner refuses to evaluate a measure across a join when its dataset has no primary key. The repository's own test model gives a keyless table a key made of all its columns (<a href="https://github.com/apache/ossie">Ossie, ost expander</a>, Dec 2026).</p>
+
+<h3 id="s3-5"><span class="n">3.5</span>Metrics across facts: home relations</h3>
+<p>Every Layer 2 measure belongs to a relation, its home. A measure that needs a join, such as <code>SUM(qty * price)</code> over orders and products, lives on a relation defined by that join. Its row identity is then the joined row (<a href="https://github.com/apache/ossie">Ossie, relational_semantics.md</a>, Dec 2026).</p>
+<p>The shop's <code>revenue_per_ticket</code> divides two measures from two fact tables. In Layer 2 it needs a home with a stable set of groups, such as the customers relation. There it becomes <code>METRIC(AGG(total_revenue) / AGG(ticket_count))</code>, and it obeys closure. A metric that floats free of any relation changes its groups from query to query, so Layer 2 does not expose it. The spec gives the direct reason for model-scoped metrics: they have no declared home relation.</p>
+<p>A dataset can also sit on top of a source that already has measures, such as a semantic view in a warehouse. Its metrics then reuse those measures as <code>AGG(source.total_revenue)</code>. Each source measure keeps its own row identity, so the guarantees survive the extra layer.</p>
+
+<h3 id="s3-6"><span class="n">3.6</span>Discovery</h3>
+<p>A tool must find out which columns are measures. A conforming engine must expose them through standard metadata such as <code>DESCRIBE</code> and <code>information_schema</code>, for example as a type like <code>DECIMAL MEASURE</code>. A tool that does not know the marker still reads the fields as normal columns.</p>
+<p>The spec recommends two more channels, but does not require them. The spec recommends that all relations of one model sit in one schema. Relationships appear as table constraints of type <code>RELATIONSHIP</code> on the many side, so a tool can read the valid join paths. The tool still picks the join type (<a href="https://github.com/apache/ossie">Ossie, relational_semantics.md</a>, Dec 2026).</p>
+
+<h2 id="s4"><span class="n">4</span>Layer 3: the wide table</h2>
+<p>Layer 3 serves clients that do not write joins: AI agents, ad hoc users and BI tools without a data model. The client sees the model as one wide table, with a column for every field and metric. A request names dimensions, metrics and an optional filter. The engine picks the joins (<a href="https://github.com/apache/ossie">Ossie, wide_table_semantics.md</a>, Dec 2026). In the JSON binding, the shop request for revenue and tickets by region looks like this:</p>
+<pre data-example><code>{ "dimensions": ["customers.region"],
+  "metrics":    ["orders.total_revenue", "tickets.ticket_count"] }</code></pre>
+<p>The spec defines the answer as a lowering to Layer 2. An engine does not have to produce Layer 2 SQL text, but it must return the same rows as the lowering. The lowering has four steps, and the figure traces them on the shop.</p>
+
+<figure class="diag" id="fig-wide">
+  <p class="ftitle">A wide table request becomes one branch per home</p>
+  <p class="fsub">From left to right: the request, its components, one branch per home dataset, the combined result.</p>
+  <div class="diag-scroll">
+<svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The request asks for revenue and tickets by region. Revenue has home orders and tickets has home tickets. The orders branch gives West 150 and East 200. The tickets branch gives West 2, East 1 and North 1. The combined result has three rows, and North gets NULL revenue.">
+  <defs><marker id="ah-wt" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs>
+  <g font-size="12" letter-spacing="1">
+    <text x="24" y="28" class="mono t-a">1 REQUEST</text><text x="172" y="28" class="mono t-a">2 COMPONENTS</text><text x="320" y="28" class="mono t-a">3 BRANCHES</text><text x="526" y="28" class="mono t-a">4 COMBINE</text>
+  </g>
+  <rect x="24" y="40" width="132" height="200" rx="8" class="bx-w"/>
+  <text x="36" y="64" font-size="12.5">by region:</text>
+  <text x="36" y="84" font-size="12.5">revenue,</text>
+  <text x="36" y="104" font-size="12.5">ticket count</text>
+  <rect x="172" y="40" width="132" height="200" rx="8" class="bx-w"/>
+  <text x="184" y="64" font-size="12.5">total_revenue</text>
+  <text x="184" y="82" font-size="11.5" class="mono t-s">home: orders</text>
+  <text x="184" y="118" font-size="12.5">ticket_count</text>
+  <text x="184" y="136" font-size="11.5" class="mono t-s">home: tickets</text>
+  <rect x="320" y="40" width="190" height="94" rx="8" class="bx-a"/>
+  <text x="332" y="60" font-size="11.5" class="mono t-a">orders branch</text>
+  <text x="332" y="84" font-size="12" class="mono">West 150</text>
+  <text x="332" y="104" font-size="12" class="mono">East 200</text>
+  <rect x="320" y="146" width="190" height="94" rx="8" class="bx-a"/>
+  <text x="332" y="166" font-size="11.5" class="mono t-a">tickets branch</text>
+  <text x="332" y="190" font-size="12" class="mono">West 2</text>
+  <text x="332" y="208" font-size="12" class="mono">East 1</text>
+  <text x="332" y="226" font-size="12" class="mono">North 1</text>
+  <rect x="526" y="40" width="170" height="200" rx="8" class="bx-g"/>
+  <text x="538" y="64" font-size="11.5" class="mono t-g">KEYS FROM BOTH</text>
+  <text x="538" y="94" font-size="12" class="mono">West</text><text x="596" y="94" font-size="12" class="mono">150</text><text x="650" y="94" font-size="12" class="mono">2</text>
+  <text x="538" y="118" font-size="12" class="mono">East</text><text x="596" y="118" font-size="12" class="mono">200</text><text x="650" y="118" font-size="12" class="mono">1</text>
+  <text x="538" y="142" font-size="12" class="mono t-am">North</text><text x="596" y="142" font-size="12" class="mono t-am">NULL</text><text x="650" y="142" font-size="12" class="mono t-am">1</text>
+  <text x="538" y="178" font-size="11.5" class="t-s">North has no order, so</text>
+  <text x="538" y="196" font-size="11.5" class="t-s">revenue takes the SUM</text>
+  <text x="538" y="214" font-size="11.5" class="t-s">empty-input value</text>
+  <line class="ln" x1="156" y1="140" x2="168" y2="140" marker-end="url(#ah-wt)"/>
+  <line class="ln" x1="304" y1="87" x2="316" y2="87" marker-end="url(#ah-wt)"/>
+  <line class="ln" x1="304" y1="193" x2="316" y2="193" marker-end="url(#ah-wt)"/>
+  <line class="ln" x1="510" y1="87" x2="522" y2="110" marker-end="url(#ah-wt)"/>
+  <line class="ln" x1="510" y1="193" x2="522" y2="170" marker-end="url(#ah-wt)"/>
+  <text x="24" y="272" font-size="12" class="t-s">Each branch evaluates its metrics with AGG, so each branch is safe from fan-out.</text>
+  <text x="24" y="296" font-size="12" class="t-s">A revenue-only request returns West and East. A tickets-only request also returns North.</text>
+  <text x="24" y="320" font-size="11.5" class="mono t-s" letter-spacing="1">VALUES FROM THE INVENTED SHOP</text>
+</svg>
+  </div>
+  <figcaption>The amber row shows the price of Layer 3: which groups appear depends on which metrics the request names.</figcaption>
+</figure>
+
+<p>First, the engine splits each metric into components, each an aggregate over one home dataset. A dataset-scoped metric is one component. In a model-scoped metric, each aggregate call is its own component. Second, it checks that every dimension dataset and the filter dataset are reachable from every metric's home along many-to-one relationships.</p>
+<p>Third, it builds one branch per home dataset. A branch is a Layer 2 query that starts from the home and left-joins along the paths. It applies the filter and groups by the dimensions. Fourth, it combines the branches on the union of their dimension values. A branch with no row for a key gives its empty-input value, NULL for a sum and 0 for a count. It then evaluates each model-scoped formula from its component values.</p>
+<p>The engine must refuse what it cannot answer safely. The spec lists 17 error codes in a set order. Two paths between the same datasets give <code>E_AMBIGUOUS_PATH</code>, even if one path is shorter. A dimension that no metric reaches gives <code>E_NO_PATH</code>. A filter on two datasets gives <code>E_CROSS_DATASET_FILTER</code>. This version supports only many-to-one paths, one filter and no sorting or limits (<a href="https://github.com/apache/ossie">Ossie, wide_table_semantics.md</a>, Dec 2026).</p>
+<p>A request with dimensions and no metrics follows its own rule. The engine picks an anchor, the one dimension dataset that reaches all the others, and raises <code>E_NO_ANCHOR</code> if none exists.</p>
+<p>The figure's amber row shows why the wide table is not a SQL relation. In Layer 2, closure keeps the groups stable. In Layer 3, each metric brings the groups of its own home, so North appears only when the request names tickets. A tool that depends on closure uses Layer 2. A question that Layer 3 rejects, such as a one-to-many path, can still be written by hand in Layer 2, where <code>AGG()</code> keeps it correct.</p>
+
+<h2 id="s5"><span class="n">5</span>Layer 4: the ontology and its mappings</h2>
+<p>Layer 4 describes the business in terms of concepts and relationships, separate from any table. An ontology document declares concepts. Each concept is an <code>EntityType</code>, a real-world thing such as a customer, or a <code>ValueType</code>, a value with meaning such as a region name. A concept can extend other concepts and can name the relationships that identify it (<a href="https://github.com/apache/ossie">Ossie, ontology.md</a>, Dec 2026).</p>
+<p>Relationships group under the concept that plays their first role. Each one has roles, a multiplicity such as <code>ManyToOne</code>, and a verbalization such as "{Order} is placed by {Customer}". Relationships have set semantics, and links never hold nulls. Expressions in <code>derived_by</code> and <code>requires</code> derive or constrain a population.</p>
+<p>A separate mapping document connects the ontology to data. It references exactly one ontology and one semantic model by name. Its concept mappings use SQL expressions over model fields to build the objects of each concept and the links of each relationship. The figure shows a sketch of that link for the shop.</p>
+
+<figure class="diag" id="fig-onto" data-example>
+  <p class="ftitle">A mapping ties business concepts to model fields</p>
+  <p class="fsub">Top: the ontology. Bottom: the Layer 1 model. Middle: the mapping document between them.</p>
+  <div class="diag-scroll">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The ontology has Customer and Order entity types, linked by Order is placed by Customer. A mapping document maps Customer to customers.customer_id and Order to orders.order_id, and the link to orders.customer_id.">
+  <defs><marker id="ah-on" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs>
+  <text x="24" y="26" font-size="12" class="mono t-s" letter-spacing="1.5">ONTOLOGY</text>
+  <rect x="110" y="38" width="170" height="52" rx="8" class="bx-a"/>
+  <text x="124" y="60" font-size="13.5" font-weight="600" class="t-a">Customer</text>
+  <text x="124" y="78" font-size="11.5" class="mono t-s">EntityType</text>
+  <rect x="440" y="38" width="170" height="52" rx="8" class="bx-a"/>
+  <text x="454" y="60" font-size="13.5" font-weight="600" class="t-a">Order</text>
+  <text x="454" y="78" font-size="11.5" class="mono t-s">EntityType</text>
+  <line class="ln-a" x1="440" y1="64" x2="284" y2="64" marker-end="url(#ah-on)"/>
+  <text x="300" y="56" font-size="11.5" class="t-a">is placed by, ManyToOne</text>
+  <rect x="24" y="118" width="672" height="64" rx="9" class="dash-am"/>
+  <text x="40" y="140" font-size="12" class="mono t-am" letter-spacing="1.2">MAPPING DOCUMENT</text>
+  <text x="40" y="164" font-size="12" class="mono">Customer ← customers.customer_id</text>
+  <text x="290" y="164" font-size="12" class="mono">Order ← orders.order_id</text>
+  <text x="476" y="164" font-size="12" class="mono">link ← orders.customer_id</text>
+  <text x="24" y="210" font-size="12" class="mono t-s" letter-spacing="1.5">LAYER 1 MODEL</text>
+  <rect x="110" y="222" width="170" height="44" rx="8" class="bx-n"/>
+  <text x="124" y="249" font-size="13.5" font-weight="600">customers</text>
+  <rect x="440" y="222" width="170" height="44" rx="8" class="bx-n"/>
+  <text x="454" y="249" font-size="13.5" font-weight="600">orders</text>
+  <text x="24" y="290" font-size="11.5" class="mono t-s" letter-spacing="1">SKETCH, NOT A COMPLETE MAPPING</text>
+</svg>
+  </div>
+  <figcaption>The ontology never names a table, and the model never names a concept, so the dashed mapping carries the whole link.</figcaption>
+</figure>
+<p>Layer 4 is a separate workstream with its own working group. The query layers do not depend on it. One detail matters for tool builders: older documents embedded mappings inside the ontology, and that form is now deprecated. The spec also says that parsers and converters do not yet support standalone mapping documents. Until they do, tools use embedded mappings (<a href="https://github.com/apache/ossie">Ossie, ontology.md</a>, Dec 2026).</p>
+
+<h2 id="s6"><span class="n">6</span>What an engine must do</h2>
+<p>Ossie has no single badge. A provider can adopt each layer on its own, and support one query interface or both, at varying compliance levels (<a href="https://github.com/apache/ossie">Ossie, spec_layers.md</a>, Dec 2026). The Layer 2 and Layer 3 specs each define conformance. The model spec and the ontology spec do not. The table collects what each spec requires, plus the duties of the client tool.</p>
+
+<figure class="figure" id="fig-duties">
+  <p class="ftitle">Only the query layers define conformance</p>
+  <p class="fsub">One row per layer. The last row is the client's side of the contract.</p>
+  <div class="tbl"><table>
+    <tr><th>Layer</th><th>What a conforming engine must do</th><th>How the repository tests it</th></tr>
+    <tr><td>1 Model file</td><td>The model spec has no conformance section. It requires consumers to keep extension data that they do not understand. The expression language requires every REQUIRED function.</td><td>Validator, expression parser fixtures, portability ladder for converters</td></tr>
+    <tr><td>2 Relational</td><td>C1 enforce R1 and R2 at analysis time. C2 follow the operator rules, and reject what they forbid. C3 give G1. C4 give G2, with results equal to the reference strategy. C5 keep closure. C6 mark measure columns in standard metadata.</td><td>Query suite: 43 cases over the SCOTT data</td></tr>
+    <tr><td>3 Wide table</td><td>Return exactly the rows of the lowering, or the first matching error code, through every binding the engine offers.</td><td>Wide table suite: 21 row cases, 25 error cases</td></tr>
+    <tr><td>4 Ontology</td><td>The ontology spec defines no conformance criteria.</td><td>Validator: schema, names, IRIs and mapping cross-references</td></tr>
+    <tr><td>Client tool</td><td>Read measures only through <code>AGG()</code>. Never re-aggregate <code>AGG()</code> results. Re-query to change the grouping.</td><td>Not tested</td></tr>
+  </table></div>
+  <figcaption>Layer 2 has the longest list, because Layer 3 inherits its correctness guarantee.</figcaption>
+</figure>
+
+<p>Two details shape how strict this is. First, Layer 2 conformance is about meaning, not syntax. The spec calls its SQL spelling provisional, and an engine can offer a synonym such as <code>MEASURE()</code>. Portable queries and tests use <code>AGG()</code>. Second, Layer 3 conformance is semantic too: an engine need not generate SQL, but the spec asks it to expose its lowering, for example through <code>EXPLAIN</code> (<a href="https://github.com/apache/ossie">Ossie, wide_table_semantics.md</a>, Dec 2026).</p>
+<p>Three open questions in the Layer 2 spec block full conformance today. Does row identity need a declaration syntax, or is automatic numbering enough? Can a top-level query return an unevaluated measure? How do measures, relationships and AI metadata reach tools through JDBC and ODBC drivers, which may rewrite type names? The spec leaves error classes and capability negotiation out of scope too (<a href="https://github.com/apache/ossie">Ossie, relational_semantics.md</a>, Dec 2026).</p>
+<p>The Layer 2 spec also lists a shared, portable conformance suite as out of scope for this version, and calls conformance self-certified. The repository ships suites anyway, as <a href="#s7">section 7</a> shows. The author found no certification program or badge in the repository.</p>
+
+<h2 id="s7"><span class="n">7</span>How the repository tests it</h2>
+<p>The repository holds four tools: a validator, a Python package, a test runner called <code>ost</code>, and the compliance suites. The figure shows how a test case flows through them.</p>
+
+<figure class="diag" id="fig-tests">
+  <p class="ftitle">A compliance case runs as a golden file on DuckDB</p>
+  <p class="fsub">Top row: checking a document. Bottom row: running a case and comparing its rows.</p>
+  <div class="diag-scroll">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A model file goes to validate.py, which checks the JSON schema, semantic rules and SQL syntax without a database. A case file names a model and a query. ost expands the query with the expander or the lowering, runs it on DuckDB, and compares the rows with the expected rows in the file.">
+  <defs><marker id="ah-ts" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs>
+  <text x="24" y="26" font-size="12" class="mono t-s" letter-spacing="1.5">CHECK A DOCUMENT</text>
+  <rect x="24" y="38" width="150" height="56" rx="8" class="bx-n"/>
+  <text x="36" y="62" font-size="13.5" font-weight="600">Model file</text>
+  <text x="36" y="80" font-size="11.5" class="t-s">YAML or JSON</text>
+  <rect x="200" y="38" width="300" height="56" rx="8" class="bx-a"/>
+  <text x="212" y="62" font-size="13.5" font-weight="600" class="t-a">validate.py</text>
+  <text x="212" y="80" font-size="11.5" class="t-s">schema, semantic checks, SQL syntax</text>
+  <rect x="526" y="38" width="170" height="56" rx="8" class="bx-am"/>
+  <text x="538" y="62" font-size="12.5">No database,</text>
+  <text x="538" y="80" font-size="12.5">no query runs</text>
+  <line class="ln" x1="174" y1="66" x2="196" y2="66" marker-end="url(#ah-ts)"/>
+  <line class="ln" x1="500" y1="66" x2="522" y2="66" marker-end="url(#ah-ts)"/>
+  <text x="24" y="134" font-size="12" class="mono t-s" letter-spacing="1.5">RUN A CASE</text>
+  <rect x="24" y="146" width="150" height="80" rx="8" class="bx-n"/>
+  <text x="36" y="170" font-size="13.5" font-weight="600">.ost case</text>
+  <text x="36" y="188" font-size="11.5" class="t-s">model, query,</text>
+  <text x="36" y="204" font-size="11.5" class="t-s">expected rows</text>
+  <rect x="200" y="146" width="150" height="80" rx="8" class="bx-a"/>
+  <text x="212" y="170" font-size="13.5" font-weight="600" class="t-a">ost</text>
+  <text x="212" y="188" font-size="11.5" class="t-s">expander (Layer 2)</text>
+  <text x="212" y="204" font-size="11.5" class="t-s">lowering (Layer 3)</text>
+  <rect x="376" y="146" width="150" height="80" rx="8" class="bx-w"/>
+  <text x="388" y="170" font-size="13.5" font-weight="600">DuckDB</text>
+  <text x="388" y="188" font-size="11.5" class="t-s">in memory, with</text>
+  <text x="388" y="204" font-size="11.5" class="t-s">named fixtures</text>
+  <rect x="552" y="146" width="144" height="80" rx="8" class="bx-g"/>
+  <text x="564" y="170" font-size="13.5" font-weight="600">Compare</text>
+  <text x="564" y="188" font-size="11.5" class="t-g">rows or error</text>
+  <text x="564" y="204" font-size="11.5" class="t-g">code must match</text>
+  <line class="ln" x1="174" y1="186" x2="196" y2="186" marker-end="url(#ah-ts)"/>
+  <line class="ln" x1="350" y1="186" x2="372" y2="186" marker-end="url(#ah-ts)"/>
+  <line class="ln" x1="526" y1="186" x2="548" y2="186" marker-end="url(#ah-ts)"/>
+  <text x="24" y="262" font-size="12" class="t-s">The query and the expected rows are normative. The SQL that ost generates is not.</text>
+  <text x="24" y="286" font-size="11.5" class="mono t-s" letter-spacing="1">CI RUNS BOTH QUERY SUITES ON PYTHON 3.11 TO 3.14</text>
+</svg>
+  </div>
+  <figcaption>The amber box marks the limit of validation: a valid file can still give wrong numbers on a wrong engine.</figcaption>
+</figure>
+
+<p>The validator, <code>validation/validate.py</code>, checks a document against the JSON Schema. It then runs semantic checks, such as unique names and relationship references, and parses each SQL expression with sqlglot. It never connects to a database. Disagreement between the dialect versions of one metric is only a warning. Expressions in non-SQL dialects such as DAX and MDX pass through unchecked. The <code>--report</code> flag counts portable forms and extensions (<a href="https://github.com/apache/ossie">Ossie, validate.py</a>, Dec 2026).</p>
+<p>The Python package, <code>apache-ossie</code>, gives frozen Pydantic v2 models that read and write models and ontologies from YAML or JSON. Its loaders reject duplicate keys. It is a library for tool builders, not an engine.</p>
+<p>The runner, <code>ost</code>, reads <code>.ost</code> golden files. Each file is a list of commands, each followed by its expected output. For a Layer 2 case, it expands the query with the reference strategy of <a href="#s3-4">section 3.4</a> and runs it on an in-memory DuckDB. For a Layer 3 case, it lowers the JSON request to Layer 2 SQL first. The manual is also the spec of the format, so a runner in another language must accept the same files (<a href="https://github.com/apache/ossie">Ossie, ost manual</a>, Dec 2026).</p>
+<p>There are three suites, plus parser fixtures for the expression language:</p>
+<ul>
+  <li>The query suite tests Layer 2: 35 scripts with 43 cases over the classic SCOTT employee data. Cases a01 to a15 use one relation, and b01 to b20 use joins. In case a02, payroll by department is 8750.00, 10875.00 and 9400.00.</li>
+  <li>The wide table suite tests Layer 3: 46 cases. Cases a01 to a21 return rows, and e01 to e25 must raise one exact error code. The runner skips five cases because of two open issues.</li>
+  <li>The portability suite tests converters, not engines. Nine rungs, M0 to M8, add one construct each, from a single <code>SUM</code> to window functions. A grader scores how each element survives a round trip, from PORTABLE to REJECTED or DROPPED-silent.</li>
+</ul>
+<p>Expected results use standard SQL rules: <code>SUM</code> over no rows is NULL and <code>COUNT</code> is 0. Rows compare as multisets, columns by position, and approximate numbers round to two places. One trap for vendors: <code>ost</code> itself compares cell text, so it is stricter than those rules, and 29025 does not match 29025.00 (<a href="https://github.com/apache/ossie">Ossie, compliance/query README</a>, Dec 2026).</p>
+<p>The author found no adapter in the repository that runs the cases against another engine. A vendor loads the fixture data and the model into its own engine and sends each query. It then compares each result with the expected rows or error code by hand.</p>
+
+<h2 id="s8"><span class="n">8</span>Where Ossie sits among semantic layers</h2>
+<p>Ossie began as the Open Semantic Interchange (OSI). Snowflake announced it in September 2025 with 17 participating organizations, including Salesforce, dbt Labs, Cube, ThoughtSpot and BlackRock (<a href="https://finance.yahoo.com/news/snowflake-salesforce-dbt-labs-more-130100051.html?.tsrc=rss">Snowflake press release</a>, Sep 2025). The project then moved to the Apache Software Foundation. The timeline shows the steps.</p>
+
+<figure class="diag" id="fig-time">
+  <p class="ftitle">From vendor coalition to Apache project in one year</p>
+  <p class="fsub">Time runs from left to right. Blue marks the Apache steps.</p>
+  <div class="diag-scroll">
+<svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="September 2025, OSI announced with 17 organizations. January 2026, spec 0.1 under Apache 2.0. June 2026, Ossie enters the Apache Incubator. July 2026, rename to Apache Ossie. September 2026, the Layer 2 spec is proposed. December 2026, development version 0.3.0.dev0, still incubating.">
+  <line class="ln" x1="24" y1="110" x2="696" y2="110"/>
+  <g font-size="11.5" class="mono" letter-spacing="1">
+    <text x="24" y="70" class="mono t-s">SEP 2025</text>
+    <text x="140" y="70" class="mono t-s">JAN 2026</text>
+    <text x="256" y="70" class="mono t-a">JUN 2026</text>
+    <text x="372" y="70" class="mono t-a">JUL 2026</text>
+    <text x="488" y="70" class="mono t-a">SEP 2026</text>
+    <text x="604" y="70" class="mono t-a">DEC 2026</text>
+  </g>
+  <circle cx="34" cy="110" r="7" class="node-n"/>
+  <circle cx="150" cy="110" r="7" class="node-n"/>
+  <circle cx="266" cy="110" r="7" class="node-a"/>
+  <circle cx="382" cy="110" r="7" class="node-a"/>
+  <circle cx="498" cy="110" r="7" class="node-a"/>
+  <circle cx="614" cy="110" r="7" class="node-a"/>
+  <g font-size="12">
+    <text x="24" y="146">OSI announced</text><text x="24" y="164" class="t-s">17 organizations</text>
+    <text x="140" y="146">Spec 0.1</text><text x="140" y="164" class="t-s">Apache 2.0</text>
+    <text x="256" y="146">Incubator</text><text x="256" y="164" class="t-s">22 June</text>
+    <text x="372" y="146">Rename</text><text x="372" y="164" class="t-s">Apache Ossie</text>
+    <text x="488" y="146">Layer 2 spec</text><text x="488" y="164" class="t-s">proposed</text>
+    <text x="604" y="146">0.3.0.dev0</text><text x="604" y="164" class="t-s">still incubating</text>
+  </g>
+  <text x="24" y="204" font-size="11.5" class="mono t-s" letter-spacing="1">LATEST RELEASE 0.1.1 · DATES FROM THE PROPOSAL, THE INCUBATOR AND THE SPEC</text>
+</svg>
+  </div>
+  <figcaption>The query layers arrived late, after the project had already become an interchange format.</figcaption>
+</figure>
+<p>Ossie entered the Apache Incubator on 22 June 2026 (<a href="https://incubator.apache.org/projects/ossie.html">Apache Incubator</a>, Dec 2026). The project announced the new name in July, because other projects already used the OSI name (<a href="https://ossie.apache.org/updates/ossie-enters-apache-incubator/">Apache Ossie</a>, Jul 2026). The incubator proposal itself says that most contributors come from three organizations (<a href="https://cwiki.apache.org/confluence/spaces/INCUBATOR/pages/430408796/OssieProposal">Incubator proposal</a>, Jun 2026).</p>
+<p>Justin Talbot proposed a layered query interface in May 2026. In July 2026, Will Pugh proposed one semantics spec for the wide table interface. In August, Justin Talbot and Chris Eubank objected that it tied correctness to opinionated join choices. That made adoption all or nothing for BI vendors. That dispute shaped the split into Layer 2 and Layer 3, with Layer 3 defined through Layer 2 (<a href="https://github.com/apache/ossie">Ossie, spec_layers.md</a>, Dec 2026).</p>
+
+<h3 id="s8-1">Other engines handle fan-out in different ways</h3>
+<p>Ossie is not alone. Several engines now expose a SQL function for measures, and each one handles fan-out in its own way. The table compares them from their own documentation.</p>
+
+<figure class="figure" id="fig-engines">
+  <p class="ftitle">Most engines now read measures through one function</p>
+  <p class="fsub">One row per product. The last column says what happens when a join repeats rows.</p>
+  <div class="tbl"><table>
+    <tr><th>Product</th><th>How a client reads a metric</th><th>When a join repeats rows</th><th>Source</th></tr>
+    <tr><td>Ossie Layer 2</td><td><code>AGG()</code> in SQL</td><td>Counts each source row once, by row identity</td><td>Ossie spec, Dec 2026</td></tr>
+    <tr><td>Snowflake semantic views</td><td><code>AGG()</code> or a <code>SEMANTIC_VIEW</code> clause</td><td>Rejects a dimension at a finer grain than the metric</td><td>(<a href="https://docs.snowflake.com/en/user-guide/views-semantic/querying">Snowflake</a>, Dec 2026)</td></tr>
+    <tr><td>Databricks metric views</td><td><code>MEASURE()</code> in SQL</td><td>Keeps the source grain, so repeated rows do not inflate measures. Query-time joins are in Beta, and a wrong at_most_one_match declaration gives wrong measures</td><td>(<a href="https://learn.microsoft.com/en-us/azure/databricks/sql/language-manual/functions/measure">Microsoft Learn</a>, Dec 2026)</td></tr>
+    <tr><td>Cube</td><td><code>MEASURE()</code> in its SQL API</td><td>Aggregates over distinct primary keys, one subquery per affected measure</td><td>(<a href="https://docs.cube.dev/reference/data-modeling/joins.md">Cube</a>, Dec 2026)</td></tr>
+    <tr><td>BigQuery Graph</td><td><code>AGG()</code> over graph results</td><td>Aggregates by the key of the node or edge table</td><td>(<a href="https://docs.cloud.google.com/bigquery/docs/graph-measures">Google Cloud</a>, Dec 2026)</td></tr>
+    <tr><td>Apache Calcite</td><td><code>AGGREGATE()</code></td><td>Measure is tied to its grain. One-to-many joins to plain tables were still in progress</td><td>(<a href="https://issues.apache.org/jira/browse/CALCITE-4496">Calcite JIRA</a>, Dec 2026)</td></tr>
+    <tr><td>Looker</td><td>LookML model</td><td><code>SUM(DISTINCT)</code> over a hash of the primary key, correct only with a correct key</td><td>(<a href="https://docs.cloud.google.com/looker/docs/best-practices/understanding-symmetric-aggregates">Google Cloud</a>, Jul 2025)</td></tr>
+    <tr><td>dbt MetricFlow</td><td>GraphQL, JDBC or Python SDK</td><td>Refuses joins that fan out</td><td>(<a href="https://docs.getdbt.com/docs/build/join-logic.md">dbt Labs</a>, Dec 2026)</td></tr>
+    <tr><td>Malloy</td><td>Malloy language</td><td>Joins declared one or many, aggregates placed by the join graph</td><td>(<a href="https://docs.malloydata.dev/documentation/language/join">Malloy</a>, Dec 2026)</td></tr>
+  </table></div>
+  <figcaption>The function names differ, but the shared idea is that the engine, not the tool, decides which rows a measure counts.</figcaption>
+</figure>
+<p>The table shows three families. Some engines refuse the risky query, such as MetricFlow and Snowflake's rejection of finer grains. Some correct it at query time by a key, such as Cube, Looker, Databricks and Ossie. Malloy plans aggregates from a declared join graph. A portable standard has to pick one behavior, and Ossie Layer 2 picks correction by row identity.</p>
+
+<h3 id="s8-2">What critics say</h3>
+<p>The critiques come from practitioners, and some of them sell competing products. No academic or standards-body review of Ossie turned up in this research. David Jayatillake argued that translating between similar formats is cheap, and that the same YAML may not compile to the same SQL on every engine (<a href="https://davidsj.substack.com/p/open-semantic-interchange">Jayatillake</a>, Sep 2025). Futurum called the absence of Microsoft and Databricks at the start significant (<a href="https://futurumgroup.com/press-release/is-open-semantic-interchange-the-ceasefire-ai-needs-to-deliver-value/">Futurum</a>, Oct 2025). Databricks staff later joined, and a Databricks engineer wrote the Layer 2 spec.</p>
+<p>Matthew Mullins criticized OSI's early governance (<a href="https://fieldnotesondata.substack.com/p/how-not-to-run-an-open-standards">Mullins</a>, Feb 2026). After the Apache move, he withdrew his claim that the spec was MetricFlow under another name. He still warns that converters lose meaning, and that the format may shrink to a lowest common denominator (<a href="https://fieldnotesondata.substack.com/p/how-to-fix-an-open-standards-initiative">Mullins</a>, Aug 2026). Colrows, a vendor in this market, notes that a format does not plan queries or choose joins (<a href="https://colrows.com/blogs/open-semantic-interchange/">Colrows</a>, Aug 2026).</p>
+<p>Two of these points meet the layers directly. Layer 2 and the query suite try to settle the doubt that one YAML gives one SQL result. Both arrived after the critiques. The point that a format does not plan queries is what Layer 3 answers, for the shared-dimension case only. An older argument also applies: Benn Stancil wrote that a semantic layer queried only through a pick-dimensions API acts like a BI tool without charts (<a href="https://benn.substack.com/p/bi-by-another-name">Stancil</a>, May 2023). Layer 2 keeps full SQL partly for that reason.</p>
+
+<h2 id="view" class="view"><span class="n">9</span>The author's view: open until this draft is read</h2>
+<p>This section is deliberately empty. The author chose to understand Ossie in full before taking a position. The view will state a position and give its reasons, with links to the sections above. It will also say what a reader must do, and what evidence can change it.</p>
+
+<section class="appendix">
+<h2 id="apx-a"><span class="n">A</span>Sources</h2>
+<p class="srcnote">Primary sources where possible. Repository files were read from a local checkout of the Ossie repository in December 2026. Vendor sources carry the mark (vendor).</p>
+<ul class="ref">
+  <li><a href="https://github.com/apache/ossie">Apache Ossie, core-spec/spec_layers.md, spec.md, expression_language.md, relational_semantics.md and wide_table_semantics.md</a>, read Dec 2026.</li>
+  <li><a href="https://github.com/apache/ossie">Apache Ossie, ontology/ontology.md and README.md</a>, read Dec 2026.</li>
+  <li><a href="https://github.com/apache/ossie">Apache Ossie, validation/validate.py, the python package, ost (manual, expander.py, lowering.py) and the compliance READMEs</a>, read Dec 2026.</li>
+  <li><a href="https://finance.yahoo.com/news/snowflake-salesforce-dbt-labs-more-130100051.html?.tsrc=rss">Snowflake via Business Wire, OSI press release</a>, Sep 2025. (vendor)</li>
+  <li><a href="https://incubator.apache.org/projects/ossie.html">Apache Incubator, Ossie project status</a>, read Dec 2026.</li>
+  <li><a href="https://cwiki.apache.org/confluence/spaces/INCUBATOR/pages/430408796/OssieProposal">Apache Incubator wiki, Ossie proposal</a>, Jun 2026.</li>
+  <li><a href="https://ossie.apache.org/updates/ossie-enters-apache-incubator/">Apache Ossie, Ossie enters the Apache Incubator</a>, Jul 2026.</li>
+  <li><a href="https://arxiv.org/abs/2406.00251v2">Julian Hyde and John Fremlin, Measures in SQL, arXiv</a>, Jun 2024.</li>
+  <li><a href="https://issues.apache.org/jira/browse/CALCITE-4496">Apache Calcite, CALCITE-4496 measure columns</a>, read Dec 2026.</li>
+  <li><a href="https://docs.snowflake.com/en/user-guide/views-semantic/querying">Snowflake, Querying semantic views</a>, read Dec 2026. (vendor)</li>
+  <li><a href="https://learn.microsoft.com/en-us/azure/databricks/sql/language-manual/functions/measure">Microsoft Learn, measure aggregate function (Azure Databricks)</a>, read Dec 2026. (vendor)</li>
+  <li><a href="https://docs.cube.dev/reference/data-modeling/joins.md">Cube, Joins reference</a>, read Dec 2026. (vendor)</li>
+  <li><a href="https://docs.cloud.google.com/bigquery/docs/graph-measures">Google Cloud, Work with measures (BigQuery Graph)</a>, read Dec 2026. (vendor)</li>
+  <li><a href="https://docs.cloud.google.com/looker/docs/best-practices/understanding-symmetric-aggregates">Google Cloud, Understanding symmetric aggregates (Looker)</a>, Jul 2025. (vendor)</li>
+  <li><a href="https://docs.getdbt.com/docs/build/join-logic.md">dbt Labs, Joins (MetricFlow)</a>, read Dec 2026. (vendor)</li>
+  <li><a href="https://docs.malloydata.dev/documentation/language/join">Malloy, Joins</a>, read Dec 2026.</li>
+  <li><a href="https://davidsj.substack.com/p/open-semantic-interchange">David Jayatillake, Open Semantic Interchange</a>, Sep 2025.</li>
+  <li><a href="https://futurumgroup.com/press-release/is-open-semantic-interchange-the-ceasefire-ai-needs-to-deliver-value/">Futurum, Is OSI the ceasefire AI needs</a>, Oct 2025.</li>
+  <li><a href="https://fieldnotesondata.substack.com/p/how-not-to-run-an-open-standards">Matthew Mullins, How Not to Run an Open Standards Initiative</a>, Feb 2026.</li>
+  <li><a href="https://fieldnotesondata.substack.com/p/how-to-fix-an-open-standards-initiative">Matthew Mullins, How to Fix an Open Standards Initiative</a>, Aug 2026.</li>
+  <li><a href="https://colrows.com/blogs/open-semantic-interchange/">Colrows, Apache Ossie and Open Semantic Interchange</a>, Aug 2026. (vendor)</li>
+  <li><a href="https://benn.substack.com/p/bi-by-another-name">Benn Stancil, BI by another name</a>, May 2023.</li>
+</ul>
+</section>
+
+<footer>
+  <p class="updated">Last updated 1 December 2026. The open questions in <a href="#s6">section 6</a> and the product table in <a href="#s8">section 8</a> will age first.</p>
+  <p>Apache Ossie, layer by layer · CTO's Desk · 1 December 2026</p>
+</footer>
+</main>
+</div>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a.t'));
+  var targets=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+  function onScroll(){
+    var idx=-1;
+    for(var i=0;i<targets.length;i++){ if(targets[i] && targets[i].getBoundingClientRect().top<=90) idx=i; }
+    links.forEach(function(a,i){a.classList.toggle('active',i===idx);});
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+  onScroll();
+})();
+</script>
+<script>
+(function(){
+  var sb=document.getElementById('sidebar'), btn=sb&&sb.querySelector('.toc-toggle'), cur=document.getElementById('tocCurrent');
+  if(!btn) return;
+  function set(open){ sb.classList.toggle('open',open); btn.setAttribute('aria-expanded',open?'true':'false'); }
+  btn.addEventListener('click',function(){ set(!sb.classList.contains('open')); });
+  sb.querySelectorAll('.toc a').forEach(function(a){ a.addEventListener('click',function(){ set(false); }); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape' && sb.classList.contains('open')){ set(false); btn.focus(); }});
+  function label(){
+    var a=sb.querySelector('.toc a.t.active'); if(!cur) return;
+    if(!a){ cur.textContent=''; return; }
+    var k=a.querySelector('.k'), kt=k?k.textContent.trim():'';
+    var t=a.textContent.trim(); if(kt && t.indexOf(kt)===0) t=t.slice(kt.length).trim();
+    cur.textContent=kt?kt+' · '+t:t;
+  }
+  window.addEventListener('scroll',label,{passive:true}); label();
+})();
+</script>
+</body>
+</html>
