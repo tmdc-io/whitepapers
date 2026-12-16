@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>C++ starter guide: setup and Worksheet 1 (Class VII)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* House style.
+   Blue = the subject. Amber = a boundary, a claim or a caution. Green = a pass, or what exists now. */
+:root{
+  --paper:#fbfbfa; --svg-bg:#ffffff; --ink:#16202b; --ink-soft:#5b6571; --line:#d9dee4;
+  --engine-tint:#f1f3f5; --sub:#f6f7f8; --code-bg:#f1f3f5;
+  --accent:#1f5fd1; --accent-tint:#e7eefb; --accent-ink:#163f8c; --accent-line:#b9cdf3;
+  --amber:#9a5500; --amber-tint:#fbf1e3; --amber-ink:#8a4c00;
+  --green:#1e7a4c; --green-tint:#e5f4ec; --green-ink:#1e7a4c;
+  --f-display:"Instrument Sans","Inter",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --toc-w:220px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#11161c; --svg-bg:#171e26; --ink:#e7ebef; --ink-soft:#9aa4ae; --line:#2c3640;
+    --engine-tint:#1d252e; --sub:#141a21; --code-bg:#1d252e;
+    --accent:#7aa7ff; --accent-tint:#1b2a44; --accent-ink:#b9cffd; --accent-line:#2f4a78;
+    --amber:#f0b366; --amber-tint:#33270f; --amber-ink:#f0b366;
+    --green:#6fd3a0; --green-tint:#14301f; --green-ink:#6fd3a0;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11161c; --svg-bg:#171e26; --ink:#e7ebef; --ink-soft:#9aa4ae; --line:#2c3640;
+  --engine-tint:#1d252e; --sub:#141a21; --code-bg:#1d252e;
+  --accent:#7aa7ff; --accent-tint:#1b2a44; --accent-ink:#b9cffd; --accent-line:#2f4a78;
+  --amber:#f0b366; --amber-tint:#33270f; --amber-ink:#f0b366;
+  --green:#6fd3a0; --green-tint:#14301f; --green-ink:#6fd3a0;
+  color-scheme:dark;
+}
+:root{ box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+*,*::before,*::after{ box-sizing:inherit; }
+[hidden]{ display:none!important; }
+html{ scroll-behavior:smooth; scroll-padding-top:calc(24px + env(safe-area-inset-top,0px)); background:var(--paper); }
+body{ margin:0; -webkit-text-size-adjust:100%; background:var(--paper); color:var(--ink); font-family:var(--f-body); font-size:16px; line-height:1.62; }
+a{ color:var(--accent); }
+:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:3px; }
+strong{ font-weight:600; }
+code{ font-family:var(--f-mono); font-size:.88em; background:var(--code-bg); padding:0 4px; border-radius:3px; }
+
+/* Layout: sidebar from 900px, one centered column of text */
+.layout{ display:grid; grid-template-columns:var(--toc-w) minmax(0,760px); gap:48px; justify-content:center; max-width:1120px; margin:0 auto; padding:48px max(24px,env(safe-area-inset-right,0px)) 96px max(24px,env(safe-area-inset-left,0px)); }
+main{ min-width:0; }
+
+/* Sidebar: Home link, Contents label, numbered list */
+.sidebar{ position:relative; }
+.toc{ position:sticky; top:calc(32px + env(safe-area-inset-top,0px)); max-height:calc(100vh - 64px); overflow-y:auto; font-size:13px; scrollbar-width:thin; }
+.tochome{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:var(--ink-soft); text-decoration:none; margin:0 0 16px; }
+.tochome:hover,.tochome:focus-visible{ color:var(--ink); }
+.toc-title{ font-family:var(--f-display); font-weight:600; letter-spacing:.06em; text-transform:uppercase; font-size:12px; color:var(--ink-soft); margin:0 0 10px; }
+.toc a.t{ display:flex; gap:8px; color:var(--ink-soft); text-decoration:none; line-height:1.4; padding:3px 0; }
+.toc a.t .k{ font-family:var(--f-mono); font-size:12px; color:var(--accent); min-width:14px; padding-top:1px; flex:none; }
+.toc a.t:hover{ color:var(--ink); }
+.toc a.t.active{ color:var(--ink); font-weight:600; }
+.toc a.t.sub{ display:block; font-size:12.5px; line-height:1.35; padding:3px 0 3px 12px; margin-left:6px; border-left:2px solid var(--line); }
+.toc a.t.sub.active{ border-left-color:var(--accent); font-weight:500; }
+
+/* Header */
+.eyebrow{ font-family:var(--f-display); font-weight:600; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+h1{ font-family:var(--f-display); font-weight:700; font-size:clamp(30px,4.4vw,44px); line-height:1.1; letter-spacing:-.015em; margin:8px 0 10px; text-wrap:balance; }
+.byline{ font-size:14px; color:var(--ink-soft); margin:0 0 28px; }
+.lead{ font-size:19px; line-height:1.55; }
+.callout{ border:1px solid var(--accent); background:var(--accent-tint); border-radius:10px; padding:16px 20px; margin:20px 0; }
+.callout .label{ display:block; font-family:var(--f-display); font-weight:600; font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--accent); margin-bottom:6px; }
+.callout ul{ margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; }
+.callout p:last-child{ margin-bottom:0; }
+.seam{ font-size:14.5px; color:var(--ink-soft); border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:10px 2px; margin:22px 0; }
+.seam + .seam{ margin-top:-22px; border-top:none; }
+
+/* Sections */
+h2{ font-family:var(--f-display); font-weight:700; font-size:clamp(22px,2.6vw,28px); line-height:1.2; letter-spacing:-.01em; margin:64px 0 12px; text-wrap:balance; }
+h2 .n{ font-family:var(--f-mono); font-size:14px; color:var(--accent); margin-right:10px; vertical-align:3px; }
+h3{ font-family:var(--f-display); font-weight:600; font-size:20px; line-height:1.3; margin:32px 0 8px; }
+h3 .n{ font-family:var(--f-mono); font-size:13px; color:var(--accent); margin-right:8px; vertical-align:2px; font-weight:500; }
+p{ margin:0 0 14px; }
+main > p, .meaning p{ max-width:72ch; }
+ul.plain, ol.plain{ padding-left:22px; margin:0 0 14px; display:flex; flex-direction:column; gap:6px; }
+.appendix{ margin-top:80px; padding-top:20px; border-top:2px solid var(--line); }
+
+/* Terms used below */
+.terms th[scope="row"]{ width:170px; white-space:normal; }
+@media (max-width:600px){ .terms th[scope="row"]{ width:110px; } }
+
+/* Tables */
+.tbl{ overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--svg-bg); margin:16px 0; }
+table{ border-collapse:collapse; width:100%; font-size:14.5px; }
+th,td{ text-align:left; vertical-align:top; padding:10px 14px; border-bottom:1px solid var(--line); }
+th{ font-family:var(--f-display); font-weight:600; font-size:13px; color:var(--ink-soft); background:var(--engine-tint); }
+th[scope="row"]{ font-size:14.5px; color:var(--ink); background:transparent; }
+tr:last-child td, tr:last-child th{ border-bottom:0; }
+
+/* Figures: a title that states the takeaway, a line on how to read it, the figure, a note */
+.ftitle{ font-family:var(--f-display); font-weight:600; font-size:16px; margin:0 0 4px; }
+.fsub{ font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; }
+figure.diag, .figure{ margin:28px 0; }
+.diag-scroll{ overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--svg-bg); }
+figure.diag svg{ width:100%; min-width:600px; height:auto; display:block; }
+figure.diag figcaption, .figure figcaption{ font-size:13px; color:var(--ink-soft); margin-top:10px; }
+figure.diag text{ font-family:var(--f-body); fill:var(--ink); }
+figure.diag text.mono{ font-family:var(--f-mono); }
+figure.diag .t-s{ fill:var(--ink-soft); }
+figure.diag .t-a{ fill:var(--accent); }
+figure.diag .t-am{ fill:var(--amber-ink); }
+figure.diag .t-g{ fill:var(--green-ink); }
+.bx-n{ fill:var(--engine-tint); stroke:var(--line); }
+.bx-a{ fill:var(--accent-tint); stroke:var(--accent); stroke-width:1.5; }
+.bx-w{ fill:var(--svg-bg); stroke:var(--accent-line); }
+.bx-am{ fill:var(--amber-tint); stroke:var(--amber); }
+.bx-g{ fill:var(--green-tint); stroke:var(--green); }
+.bx-s{ fill:var(--sub); stroke:var(--line); }
+.ln{ stroke:var(--ink-soft); stroke-width:1.5; fill:none; }
+.ln-a{ stroke:var(--accent); stroke-width:2.5; fill:none; }
+.ln-am{ stroke:var(--amber); stroke-width:1.5; fill:none; stroke-dasharray:5 5; }
+.dash-am{ fill:none; stroke:var(--amber); stroke-width:1.8; stroke-dasharray:9 7; }
+.grid{ stroke:var(--line); stroke-width:1; stroke-dasharray:4 5; }
+.axis{ stroke:var(--ink-soft); stroke-width:1.2; }
+.arrowhead{ fill:var(--ink-soft); stroke:none; }
+.band-am{ fill:var(--amber-tint); }
+.ring-a{ fill:none; stroke:var(--accent); stroke-width:1.5; stroke-dasharray:5 5; }
+.dot-q{ fill:var(--accent); }
+.node-n{ fill:var(--svg-bg); stroke:var(--ink-soft); stroke-width:1.5; }
+.node-a{ fill:var(--accent-tint); stroke:var(--accent); stroke-width:2; }
+.node-am{ fill:var(--amber-tint); stroke:var(--amber); stroke-width:2; stroke-dasharray:4 3; }
+.faded{ opacity:.45; }
+figure.spot{ margin:14px 0 18px; }
+figure.spot .diag-scroll{ background:var(--sub); }
+figure.spot svg{ min-width:560px; }
+figure.spot figcaption{ font-size:12.5px; }
+
+/* HTML figure: journey grid (stages across, lanes down). Stacks into cards under 860px */
+.journey{ display:grid; grid-template-columns:140px repeat(var(--cols,4),minmax(0,1fr)); gap:8px; font-size:13.5px; line-height:1.4; }
+.journey .hd{ font-family:var(--f-display); font-weight:700; font-size:15px; padding:10px 12px; border-radius:10px; background:var(--accent-tint); color:var(--accent-ink); }
+.journey .hd small{ display:block; font-family:var(--f-mono); font-weight:400; font-size:12px; margin-bottom:2px; }
+.journey .hd.wall{ background:var(--amber-tint); color:var(--amber-ink); border:2px dashed var(--amber); }
+.journey .lane{ font-family:var(--f-display); font-weight:600; font-size:13px; color:var(--ink-soft); padding:10px 0; }
+.journey .c{ background:var(--svg-bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+.journey .c.us{ border-color:var(--accent); border-width:1.5px; }
+.journey .corner{ visibility:hidden; }
+
+/* HTML figure: compact chain (teach). One row of short labels: problem, idea, problem, idea */
+ol.chain{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px 0; font-size:14px; }
+ol.chain li{ position:relative; padding:6px 12px; border-radius:999px; line-height:1.3; margin-right:28px; }
+ol.chain li:not(:last-child)::after{ content:""; position:absolute; right:-24px; top:50%; width:20px; border-top:2px solid var(--ink-soft); }
+ol.chain li:last-child{ margin-right:0; }
+ol.chain li.pr{ background:var(--amber-tint); color:var(--amber-ink); }
+ol.chain li.idea{ background:var(--accent-tint); color:var(--accent-ink); font-weight:600; }
+ol.chain li.idea b{ font-family:var(--f-display); }
+ol.chain li.end{ background:var(--engine-tint); color:var(--ink-soft); }
+
+/* HTML figure: numbered steps grouped in stages */
+.stage{ margin-top:32px; }
+.stage > .shd{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; border-bottom:2px solid var(--accent); padding-bottom:8px; margin-bottom:8px; }
+.stage > .shd b{ font-family:var(--f-display); font-size:20px; }
+.stage > .shd span{ font-size:14px; color:var(--ink-soft); }
+.stage.wallst > .shd{ border-bottom-color:var(--amber); }
+.step{ display:grid; grid-template-columns:44px minmax(0,1fr); gap:0 14px; padding:18px 0; border-bottom:1px solid var(--line); }
+.step .num{ font-family:var(--f-display); font-weight:700; font-size:15px; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:var(--accent-tint); color:var(--accent-ink); }
+.step h3{ margin-top:4px; }
+.step p:last-child{ margin-bottom:0; }
+.meta{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
+.meta div{ border-radius:10px; padding:10px 14px; font-size:14px; line-height:1.45; }
+.meta .plan{ background:var(--engine-tint); }
+.meta .us{ background:var(--accent-tint); color:var(--accent-ink); }
+.meta b{ display:block; font-family:var(--f-display); font-size:12px; letter-spacing:.06em; text-transform:uppercase; margin-bottom:3px; }
+.meta .plan b{ color:var(--ink-soft); }
+
+/* HTML figure: coverage matrix with full, part and none marks */
+.cov th,.cov td{ text-align:center; padding:10px 8px; }
+.cov thead th{ vertical-align:bottom; line-height:1.3; }
+.cov th[scope="row"],.cov thead th:first-child{ text-align:left; }
+.cov tr.us-row th,.cov tr.us-row td{ background:var(--accent-tint); }
+.mk{ display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:-1px; }
+.mk.full{ background:var(--green); }
+.mk.part{ background:linear-gradient(90deg,var(--amber) 50%,transparent 50%); border:1.5px solid var(--amber); }
+.mk.none{ border:1.5px solid var(--ink-soft); }
+
+/* Interactive two-axis map */
+.dot{ cursor:pointer; outline:none; }
+.dot .ring{ stroke:transparent; stroke-width:3; fill:none; }
+.dot .solid{ fill:var(--accent); }
+.dot .hollow{ fill:var(--svg-bg); stroke:var(--amber); stroke-width:2.2; }
+.dot .num{ font-family:var(--f-mono); font-size:10px; font-weight:600; text-anchor:middle; }
+.dot .solid + .num{ fill:var(--svg-bg); }
+.dot .hollow + .num{ fill:var(--amber-ink); }
+.dot:hover .ring,.dot:focus-visible .ring,.dot.sel .ring{ stroke:var(--accent); }
+.dot text.lab{ font-size:12.5px; }
+.panel{ border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:0 10px 10px 0; padding:12px 14px; margin-top:10px; background:var(--accent-tint); min-height:92px; }
+.panel .lbl{ display:block; margin-bottom:4px; }
+.panel p{ margin-bottom:6px; font-size:14.5px; }
+.panel p:last-child{ margin-bottom:0; }
+.legend{ display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13.5px; color:var(--ink-soft); margin-top:8px; }
+.legend .l-solid::before,.legend .l-hollow::before{ content:""; display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+.legend .l-solid::before{ background:var(--accent); }
+.legend .l-hollow::before{ border:2px solid var(--amber); background:var(--svg-bg); }
+.hint{ font-style:italic; font-size:14.5px; color:var(--ink-soft); margin:18px 0 -8px; display:flex; align-items:center; gap:8px; }
+.hint-mark{ width:12px; height:12px; border-radius:50%; border:2px solid var(--accent); flex:none; }
+
+/* Catalogue entries */
+.meaning{ margin:32px 0 36px; }
+.meaning h3{ padding-top:20px; border-top:1px solid var(--line); margin-top:0; }
+.glance{ font-family:var(--f-mono); font-size:12px; color:var(--ink-soft); margin:0 0 12px; display:flex; flex-wrap:wrap; column-gap:18px; row-gap:2px; }
+.glance i{ font-style:normal; }
+.glance span{ color:var(--accent); font-weight:600; text-transform:uppercase; letter-spacing:.08em; font-size:11px; margin-right:5px; }
+.lbl{ font-family:var(--f-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+.verdict{ display:inline-block; font-family:var(--f-mono); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:1px 8px; border-radius:999px; margin-right:6px; vertical-align:1px; }
+.v-sig{ background:var(--green-tint); color:var(--green-ink); }
+.v-mix{ background:var(--accent-tint); color:var(--accent-ink); }
+.v-mkt{ background:var(--amber-tint); color:var(--amber-ink); }
+.tag{ display:inline-block; font-family:var(--f-mono); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--amber-ink); background:var(--amber-tint); border-radius:999px; padding:1px 8px; vertical-align:3px; margin-left:6px; }
+.st{ display:inline-block; font-family:var(--f-mono); font-size:12px; font-weight:500; padding:1px 7px; border-radius:999px; white-space:nowrap; vertical-align:1px; }
+.st-now{ background:var(--green-tint); color:var(--green-ink); }
+.st-new{ background:var(--accent-tint); color:var(--accent-ink); }
+.ask{ border-left:3px solid var(--amber); background:var(--amber-tint); padding:9px 13px; margin:10px 0 4px; font-size:14.5px; border-radius:0 8px 8px 0; }
+.ask .lbl{ color:var(--amber-ink); margin-right:6px; }
+.hook{ border-left:3px solid var(--accent); background:var(--accent-tint); padding:12px 14px; margin-top:14px; font-size:15px; border-radius:0 8px 8px 0; }
+.hook p:last-child{ margin-bottom:0; }
+
+/* Sources and footer */
+.ref{ font-size:14.5px; padding-left:20px; display:flex; flex-direction:column; gap:6px; }
+.srcnote{ font-size:13.5px; color:var(--ink-soft); }
+footer{ margin-top:64px; padding-top:18px; border-top:1px solid var(--line); color:var(--ink-soft); font-size:13px; }
+footer p{ margin:0 0 4px; }
+.updated{ font-family:var(--f-mono); font-size:12px; }
+
+/* Under 900px: the sidebar becomes a sticky menu bar */
+.toc-toggle{ display:none; }
+@media (max-width:899px){
+  .layout{ display:block; padding:0 max(16px,env(safe-area-inset-right,0px)) 72px max(16px,env(safe-area-inset-left,0px)); }
+  html{ scroll-padding-top:calc(60px + env(safe-area-inset-top,0px)); }
+  .sidebar{ position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:var(--paper); border-bottom:1px solid var(--line); margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 28px calc(-1 * max(16px,env(safe-area-inset-left,0px))); padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px)); }
+  .toc-toggle{ display:flex; align-items:center; gap:10px; width:100%; min-height:44px; background:none; border:none; color:var(--ink); font:inherit; font-size:14px; padding:12px 0; cursor:pointer; text-align:left; }
+  .toc-toggle-label{ font-family:var(--f-mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft); }
+  .toc-current{ margin-left:auto; font-size:13px; color:var(--accent); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%; }
+  .burger{ position:relative; width:20px; height:14px; flex:none; }
+  .burger span{ position:absolute; left:0; width:20px; height:2px; background:var(--ink); border-radius:1px; transition:transform .2s ease,opacity .2s ease; }
+  .burger span:nth-child(1){ top:0; } .burger span:nth-child(2){ top:6px; } .burger span:nth-child(3){ top:12px; }
+  .sidebar.open .burger span:nth-child(1){ transform:translateY(6px) rotate(45deg); }
+  .sidebar.open .burger span:nth-child(2){ opacity:0; }
+  .sidebar.open .burger span:nth-child(3){ transform:translateY(-6px) rotate(-45deg); }
+  .sidebar .toc{ display:none; position:static; padding:0 0 14px; max-height:calc(70vh - env(safe-area-inset-top,0px)); }
+  .sidebar .toc-title{ display:none; }
+  .sidebar.open .toc{ display:block; }
+  .toc a.t{ font-size:14.5px; padding:5px 0; }
+  .toc a.t.sub{ font-size:14px; }
+  h2{ margin-top:48px; }
+}
+@media (max-width:860px){
+  .journey{ display:flex; flex-direction:column; }
+  .journey .lane,.journey .corner{ display:none; }
+  .journey .hd{ margin-top:10px; }
+  .journey .c::before{ content:attr(data-l); display:block; font-family:var(--f-display); font-weight:600; font-size:12px; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:2px; }
+  .journey .s1{ order:1; } .journey .s2{ order:2; } .journey .s3{ order:3; } .journey .s4{ order:4; } .journey .s5{ order:5; }
+  .meta{ grid-template-columns:minmax(0,1fr); }
+  .step{ grid-template-columns:minmax(0,1fr); gap:8px; }
+}
+@media (max-width:520px){ body{ font-size:15px; } .lead{ font-size:17.5px; } }
+@media (prefers-reduced-motion:reduce){ html{ scroll-behavior:auto; } .burger span{ transition:none; } }
+
+/* Additions for code, output, answers */
+pre{ font-family:var(--f-mono); font-size:13.5px; line-height:1.55; background:var(--code-bg); border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow-x:auto; margin:12px 0 16px; }
+pre code{ background:none; padding:0; font-size:inherit; }
+pre.out{ background:var(--svg-bg); border-left:3px solid var(--green); border-radius:0 10px 10px 0; }
+pre.out::before{ content:"Output"; display:block; font-family:var(--f-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--green-ink); margin-bottom:4px; }
+h3 .n{ min-width:2.2em; display:inline-block; }
+.fc{ font-size:14.5px; background:var(--engine-tint); border-radius:8px; padding:8px 12px; }
+.fc .lbl{ margin-right:8px; }
+.formula{ font-family:var(--f-mono); font-size:17px; text-align:center; background:var(--accent-tint); color:var(--accent-ink); border-radius:10px; padding:12px; max-width:none; }
+.ask .lbl{ display:inline; }
+ul.check{ list-style:none; padding-left:0; display:flex; flex-direction:column; gap:8px; }
+ul.check label{ display:flex; gap:10px; align-items:flex-start; cursor:pointer; }
+ul.check input{ margin-top:5px; accent-color:var(--accent); }
+details{ border:1px solid var(--line); border-radius:10px; margin:10px 0; background:var(--svg-bg); }
+details summary{ cursor:pointer; padding:12px 16px; font-family:var(--f-display); font-weight:600; font-size:15.5px; list-style:none; display:flex; align-items:center; gap:10px; }
+details summary::-webkit-details-marker{ display:none; }
+details summary::before{ content:"+"; font-family:var(--f-mono); color:var(--accent); width:14px; }
+details[open] summary::before{ content:"\2212"; }
+details pre{ margin:0 14px 14px; }
+@media print{ details{ break-inside:avoid; } .sidebar{ display:none; } .layout{ display:block; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar" id="sidebar">
+  <button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc">
+    <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>
+    <span class="toc-toggle-label">Contents</span>
+    <span class="toc-current" id="tocCurrent"></span>
+  </button>
+  <nav class="toc" id="toc" aria-label="Contents">
+    <div class="toc-title">Contents</div>
+    <a class="t" href="#s1"><span class="k">1</span>Install Code::Blocks</a>
+    <a class="t" href="#s2"><span class="k">2</span>Your first program</a>
+    <a class="t" href="#s3"><span class="k">3</span>The five things you need to know</a>
+    <a class="t" href="#s4"><span class="k">4</span>Drawing flowcharts</a>
+    <a class="t" href="#s5"><span class="k">5</span>Doing the ten questions</a>
+    <a class="t" href="#s6"><span class="k">6</span>Putting the assignment together</a>
+    <a class="t" href="#apx-a"><span class="k">A</span>Answer key</a>
+  </nav>
+</aside>
+
+<main>
+<div class="eyebrow">Worksheet 1 · Class VII</div>
+<h1>C++ starter guide: setup and Worksheet 1</h1>
+<p class="byline">Guide · 16 December 2026</p>
+<p class="lead">This guide takes you from an empty Windows computer to all ten Worksheet 1 programs written, run and drawn as flowcharts. Work through it in order. Each part builds on the one before.</p>
+
+<div class="callout">
+  <span class="label">In short</span>
+  <ul>
+    <li>Install Code::Blocks, the version with <code>mingw-setup</code> in its name (<a href="#s1">part 1</a>).</li>
+    <li>Make a project, type the code, press F9 (<a href="#s2">part 2</a>).</li>
+    <li>The worksheet needs only printing, variables, input, arithmetic and <code>if/else</code> (<a href="#s3">part 3</a>).</li>
+    <li>Each question needs a program, a flowchart and its output (<a href="#s5">part 5</a>, <a href="#s6">part 6</a>).</li>
+  </ul>
+</div>
+
+<div class="seam"><strong>Who this is for:</strong> a Class VII student writing C++ for the first time, with a parent nearby. Parts 1 and 2 are a one-time setup. The answer key at the end is for checking work, not for copying.</div>
+
+<!-- PART 1 -->
+<h2 id="s1"><span class="n">1</span>Install Code::Blocks</h2>
+<p>Code::Blocks is a free program for writing C++. The right download comes with everything you need in one installer: the editor where you type code, and the compiler that turns your code into a program the computer can run.</p>
+<ol class="plain">
+  <li>Open a browser and go to <a href="https://www.codeblocks.org/downloads/binaries/">codeblocks.org</a>. Click <strong>Downloads</strong>, then <strong>Binary release</strong>.</li>
+  <li>Under Windows, find the file whose name ends in <strong>mingw-setup.exe</strong> (for example <code>codeblocks-XX.XX mingw-setup.exe</code>). Download that one.</li>
+  <li>Open the downloaded file. Click <strong>Next</strong> and <strong>I Agree</strong> through the screens. Keep every default setting, including the install folder.</li>
+  <li>When it finishes, tick <strong>Run Code::Blocks</strong> (or open it from the Start menu).</li>
+  <li>The first time it opens, a window called <strong>Compilers auto-detection</strong> appears. It should show <strong>GNU GCC Compiler</strong> as <em>Detected</em>. Select it, click <strong>Set as default</strong>, then <strong>OK</strong>.</li>
+  <li>If it asks about file associations, choose <strong>Yes, associate Code::Blocks with C/C++ file types</strong> and click OK.</li>
+</ol>
+<div class="ask"><span class="lbl">Watch out</span>Do not pick the file without "mingw" in its name. It has no compiler, and your programs will not run.</div>
+<p>That is the whole installation. You only do this once.</p>
+
+<!-- PART 2 -->
+<h2 id="s2"><span class="n">2</span>Your first program</h2>
+<p>Every program in the worksheet starts the same way: make a new project, type the code, press F9.</p>
+
+<h3>Make a folder first</h3>
+<p>Create a folder called <code>Worksheet1</code> somewhere easy to find, like Documents. Each question gets its own project inside it: <code>Q1</code>, <code>Q2</code>, and so on.</p>
+
+<h3>Create a project</h3>
+<ol class="plain">
+  <li>Click <strong>File → New → Project</strong>.</li>
+  <li>Pick <strong>Console application</strong> and click <strong>Go</strong>, then <strong>Next</strong>.</li>
+  <li>Choose <strong>C++</strong> and click <strong>Next</strong>.</li>
+  <li>Project title: <code>Q1</code>. Folder: click the <code>...</code> button and pick your <code>Worksheet1</code> folder. Click <strong>Next</strong>, then <strong>Finish</strong>.</li>
+  <li>On the left, under <strong>Management → Projects</strong>, open <strong>Q1 → Sources</strong> and double-click <strong>main.cpp</strong>.</li>
+</ol>
+<p>Code::Blocks has already written a small program for you:</p>
+<pre><code>#include &lt;iostream&gt;
+
+using namespace std;
+
+int main()
+{
+    cout &lt;&lt; "Hello world!" &lt;&lt; endl;
+    return 0;
+}</code></pre>
+
+<h3>Run it</h3>
+<p>Press <strong>F9</strong> (or click the yellow gear with the green arrow, called <strong>Build and run</strong>). A black window opens and shows:</p>
+<pre class="out"><code>Hello world!
+
+Process returned 0 (0x0)   execution time : 0.012 s
+Press any key to continue.</code></pre>
+<p>The first line is your program's output. The lines below it come from Code::Blocks and are not part of your program. Press any key to close the window. If you see this, your setup works.</p>
+
+<h3>What each line means</h3>
+<div class="tbl"><table>
+  <thead><tr><th>Line</th><th>What it does</th></tr></thead>
+  <tr><td><code>#include &lt;iostream&gt;</code></td><td>Lets the program read from the keyboard and print to the screen</td></tr>
+  <tr><td><code>using namespace std;</code></td><td>Lets you write <code>cout</code> instead of the longer <code>std::cout</code></td></tr>
+  <tr><td><code>int main()</code></td><td>Where the program starts. Your code goes between <code>{</code> and <code>}</code></td></tr>
+  <tr><td><code>cout &lt;&lt; "...";</code></td><td>Prints text on the screen</td></tr>
+  <tr><td><code>endl</code></td><td>Moves to a new line</td></tr>
+  <tr><td><code>return 0;</code></td><td>Ends the program and tells Windows it finished fine</td></tr>
+</table></div>
+
+<h3>When something goes wrong</h3>
+<p>Errors show in the <strong>Build messages</strong> panel at the bottom, with a line number. Read the line number first, then look at that line and the one above it.</p>
+<div class="tbl"><table>
+  <thead><tr><th>Error message says</th><th>Usual cause</th></tr></thead>
+  <tr><td><code>expected ';' before ...</code></td><td>You forgot a <code>;</code> at the end of the line above</td></tr>
+  <tr><td><code>'cout' was not declared</code></td><td>Missing <code>#include &lt;iostream&gt;</code> or <code>using namespace std;</code></td></tr>
+  <tr><td><code>expected '}' at end of input</code></td><td>A <code>{</code> was opened but never closed</td></tr>
+  <tr><td><code>missing terminating " character</code></td><td>A text string is missing its closing <code>"</code></td></tr>
+  <tr><td><code>can't find compiler executable</code></td><td>You installed the version without mingw. Reinstall the <strong>mingw-setup</strong> one</td></tr>
+</table></div>
+<p>C++ cares about capital letters. <code>Cout</code> and <code>cout</code> are different words, and only <code>cout</code> works.</p>
+
+<!-- PART 3 -->
+<h2 id="s3"><span class="n">3</span>The five things you need to know</h2>
+<p>The whole worksheet uses only five ideas: printing, variables, reading input, arithmetic and <code>if/else</code>. Learn these and every question is a small puzzle.</p>
+
+<h3><span class="n">3.1</span>Printing with cout</h3>
+<pre><code>cout &lt;&lt; "Hard work pays off" &lt;&lt; endl;   // prints text
+cout &lt;&lt; 25 &lt;&lt; endl;                    // prints a number
+cout &lt;&lt; "Sum = " &lt;&lt; 10 + 5 &lt;&lt; endl;     // prints: Sum = 15</code></pre>
+<p>Text goes inside <code>" "</code>. Numbers and calculations do not. You can chain several things with <code>&lt;&lt;</code>.</p>
+
+<h3><span class="n">3.2</span>Variables: boxes that hold values</h3>
+<p>A variable is a named box. You must say what kind of value goes in it.</p>
+<div class="tbl"><table>
+  <thead><tr><th>Type</th><th>Holds</th><th>Example</th></tr></thead>
+  <tr><td><code>int</code></td><td>Whole numbers</td><td><code>int age = 13;</code></td></tr>
+  <tr><td><code>float</code></td><td>Numbers with a decimal point</td><td><code>float rate = 7.5;</code></td></tr>
+</table></div>
+<p>Use <code>int</code> for ages, counts and marks. Use <code>float</code> for money, rates and averages, where decimals matter.</p>
+
+<h3><span class="n">3.3</span>Reading input with cin</h3>
+<pre><code>int age;
+cout &lt;&lt; "Enter your age: ";
+cin &gt;&gt; age;</code></pre>
+<p>Always print a message first, so the person knows what to type. To read two numbers in one go: <code>cin &gt;&gt; a &gt;&gt; b;</code> (the user types them with a space between, then presses Enter).</p>
+<p>Notice the arrows. <code>cout &lt;&lt;</code> points <em>out</em> to the screen. <code>cin &gt;&gt;</code> points <em>in</em> to the variable.</p>
+
+<h3><span class="n">3.4</span>Arithmetic</h3>
+<div class="tbl"><table>
+  <thead><tr><th>Symbol</th><th>Means</th><th>Example</th><th>Result</th></tr></thead>
+  <tr><td><code>+</code></td><td>Add</td><td><code>7 + 2</code></td><td>9</td></tr>
+  <tr><td><code>-</code></td><td>Subtract</td><td><code>7 - 2</code></td><td>5</td></tr>
+  <tr><td><code>*</code></td><td>Multiply</td><td><code>7 * 2</code></td><td>14</td></tr>
+  <tr><td><code>/</code></td><td>Divide</td><td><code>7 / 2</code></td><td><strong>3</strong> (not 3.5!)</td></tr>
+  <tr><td><code>/</code></td><td>Divide</td><td><code>7 / 2.0</code></td><td>3.5</td></tr>
+</table></div>
+<div class="ask"><span class="lbl">Watch out</span>When both numbers are whole numbers, <code>/</code> throws away the decimal part. Write <code>2.0</code> instead of <code>2</code>, or use <code>float</code> variables, to keep the decimals. This matters in Q9 and Q10.</div>
+
+<h3><span class="n">3.5</span>Making decisions with if/else</h3>
+<pre><code>if (age &gt;= 18)
+{
+    cout &lt;&lt; "Eligible to vote" &lt;&lt; endl;
+}
+else
+{
+    cout &lt;&lt; "Not eligible to vote" &lt;&lt; endl;
+}</code></pre>
+<p>The computer checks the condition in <code>( )</code>. If it is true, it runs the first block. If not, it runs the <code>else</code> block.</p>
+<div class="tbl"><table>
+  <thead><tr><th>Symbol</th><th>Means</th></tr></thead>
+  <tr><td><code>&gt;</code></td><td>greater than</td></tr>
+  <tr><td><code>&lt;</code></td><td>less than</td></tr>
+  <tr><td><code>&gt;=</code></td><td>greater than or equal to</td></tr>
+  <tr><td><code>&lt;=</code></td><td>less than or equal to</td></tr>
+  <tr><td><code>==</code></td><td>equal to (two <code>=</code> signs)</td></tr>
+  <tr><td><code>!=</code></td><td>not equal to</td></tr>
+</table></div>
+<div class="ask"><span class="lbl">Watch out</span>The most common mistake is writing <code>if (a = b)</code> with one <code>=</code>. One <code>=</code> <em>puts</em> a value in a box. Two <code>==</code> <em>compares</em>. Always use <code>==</code> inside an <code>if</code>.</div>
+<p>For three choices, add <code>else if</code> in the middle:</p>
+<pre><code>if (n &gt; 0)
+    cout &lt;&lt; "Positive";
+else if (n &lt; 0)
+    cout &lt;&lt; "Negative";
+else
+    cout &lt;&lt; "Zero";</code></pre>
+
+<!-- PART 4 -->
+<h2 id="s4"><span class="n">4</span>Drawing flowcharts</h2>
+<p>A flowchart is a picture of your program's steps. Each kind of step has its own shape, and arrows show the order. The figure below draws Q4.</p>
+
+<figure class="diag" id="fig-q4">
+  <p class="ftitle">One decision splits the path into Yes and No, and both paths meet at Stop</p>
+  <p class="fsub">Read top to bottom. The highlighted diamond is the decision. The key on the right names each shape.</p>
+  <div class="diag-scroll">
+<svg viewBox="0 0 760 464" role="img" aria-label="Flowchart for Q4: input age, check age 18 or more, print eligible or not eligible">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0L10 5L0 10z"/></marker></defs>
+  <g>
+    <path class="ln" d="M260 70V98" marker-end="url(#ah)"/>
+    <path class="ln" d="M260 142V166" marker-end="url(#ah)"/>
+    <path class="ln" d="M180 210H120V288" marker-end="url(#ah)"/>
+    <path class="ln" d="M340 210H400V288" marker-end="url(#ah)"/>
+    <path class="ln" d="M120 332V400H200" marker-end="url(#ah)"/>
+    <path class="ln" d="M400 332V400H320" marker-end="url(#ah)"/>
+  </g>
+  <rect class="bx-n" x="200" y="30" width="120" height="40" rx="20"/>
+  <text x="260" y="55" text-anchor="middle" font-size="14">Start</text>
+  <polygon class="bx-w" points="194,98 340,98 326,142 180,142"/>
+  <text x="260" y="125" text-anchor="middle" font-size="14">Input age</text>
+  <polygon class="bx-a" points="260,166 340,210 260,254 180,210"/>
+  <text x="260" y="215" text-anchor="middle" font-size="14" font-weight="600">Age ≥ 18?</text>
+  <text class="t-s" x="150" y="202" text-anchor="middle" font-size="12.5">Yes</text>
+  <text class="t-s" x="370" y="202" text-anchor="middle" font-size="12.5">No</text>
+  <polygon class="bx-w" points="44,288 210,288 196,332 30,332"/>
+  <text x="120" y="315" text-anchor="middle" font-size="14">Print "Eligible"</text>
+  <polygon class="bx-w" points="324,288 490,288 476,332 310,332"/>
+  <text x="400" y="315" text-anchor="middle" font-size="14">Print "Not eligible"</text>
+  <rect class="bx-n" x="200" y="380" width="120" height="40" rx="20"/>
+  <text x="260" y="405" text-anchor="middle" font-size="14">Stop</text>
+
+  <text x="540" y="50" font-size="13" font-weight="600" class="t-s">SHAPES</text>
+  <rect class="bx-n" x="540" y="66" width="56" height="28" rx="14"/>
+  <text x="608" y="85" font-size="13.5">Start / Stop</text>
+  <polygon class="bx-w" points="550,116 596,116 586,144 540,144"/>
+  <text x="608" y="135" font-size="13.5">Input / Output</text>
+  <rect class="bx-s" x="540" y="166" width="56" height="28" rx="2"/>
+  <text x="608" y="185" font-size="13.5">Calculation</text>
+  <polygon class="bx-w" points="568,216 596,236 568,256 540,236"/>
+  <text x="608" y="241" font-size="13.5">Decision (Yes/No)</text>
+  <path class="ln" d="M540 286H594" marker-end="url(#ah)"/>
+  <text x="608" y="291" font-size="13.5">Flow direction</text>
+</svg>
+  </div>
+  <figcaption>Both arrows out of the diamond carry a label. A teacher checks for this.</figcaption>
+</figure>
+
+<h3>Rules that teachers check</h3>
+<ul class="plain">
+  <li>Exactly one Start and one Stop.</li>
+  <li>Arrows point down or sideways. No shape is left without an arrow out, except Stop.</li>
+  <li>Every diamond has two arrows out, labelled <strong>Yes</strong> and <strong>No</strong>.</li>
+  <li>A parallelogram is for anything typed in (input) or printed (output).</li>
+  <li>A rectangle is for a calculation, like <code>sum = a + b</code>.</li>
+  <li>Short words go inside shapes, not full C++ code.</li>
+</ul>
+
+<h3>How to draw them</h3>
+<p>On paper, use a pencil and ruler first, then go over it in pen. A flowchart stencil from a stationery shop makes the shapes neat.</p>
+<p>On a computer, <a href="https://app.diagrams.net">draw.io</a> is free and needs no account. Pick <strong>Device</strong> to save to your computer, then drag shapes from the <strong>Flowchart</strong> section on the left. Double-click a shape to type in it. Export with <strong>File → Export as → PNG</strong> and paste the picture into your document.</p>
+<p>A good habit: write the steps in plain words first ("get the age, check if 18 or more, print the answer"). Then the flowchart is easy, and the code follows the flowchart line by line.</p>
+
+<!-- PART 5 -->
+<h2 id="s5"><span class="n">5</span>Doing the ten questions</h2>
+<p>For each question: make a new project (<code>Q1</code>, <code>Q2</code>...), write the code inside <code>main()</code>, press F9, check the output, then draw the flowchart. Try each one yourself before you look at the answer key.</p>
+
+<h3><span class="n">Q1</span>Print "Hard work is the key of success"</h3>
+<p>This is the Hello World program with different words. Change the text inside the quotes.</p>
+<p class="fc"><span class="lbl">Flowchart</span> Start → Print message → Stop</p>
+<pre class="out"><code>Hard work is the key of success</code></pre>
+
+<h3><span class="n">Q2</span>Print the sum of any two numbers</h3>
+<p>Here the numbers are written into the code, and the user types nothing. Make two <code>int</code> variables and give them values, like <code>int a = 25, b = 17;</code>. Then print <code>a + b</code>.</p>
+<p>Q2 and Q3 look alike on purpose. The teacher wants to see if you know the difference between fixed values (Q2) and values the user types in (Q3).</p>
+<p class="fc"><span class="lbl">Flowchart</span> Start → a = 25, b = 17 → sum = a + b → Print sum → Stop</p>
+<pre class="out"><code>Sum = 42</code></pre>
+
+<h3><span class="n">Q3</span>Accept two numbers and calculate the sum</h3>
+<p>"Accept" means the user types them in. Use <code>cout</code> to ask, then <code>cin &gt;&gt; a &gt;&gt; b;</code> to read them.</p>
+<p class="fc"><span class="lbl">Flowchart</span> Start → Input a, b → sum = a + b → Print sum → Stop</p>
+<pre class="out"><code>Enter two numbers: 12 30
+Sum = 42</code></pre>
+
+<h3><span class="n">Q4</span>Check if a person can vote</h3>
+<p>In India you can vote at 18 or older. Read the age, then use <code>if (age &gt;= 18)</code>. Use <code>&gt;=</code>, not <code>&gt;</code>. Someone who is exactly 18 can vote.</p>
+<p class="fc"><span class="lbl">Flowchart</span> Start → Input age → Is age ≥ 18? Yes → Print "Eligible". No → Print "Not eligible" → Stop. The figure in <a href="#fig-q4">part 4</a> draws this one.</p>
+<pre class="out"><code>Enter your age: 15
+Not eligible to vote</code></pre>
+<p>Run it more than once. Test with 15, 18 and 40 to check both branches work.</p>
+
+<h3><span class="n">Q5</span>Find the greater of two numbers</h3>
+<p>Read <code>a</code> and <code>b</code>. Check <code>if (a &gt; b)</code>. If true, <code>a</code> is greater, else <code>b</code> is.</p>
+<p>Think about this: what if both numbers are the same? For extra marks, add an <code>else if (b &gt; a)</code> and a last <code>else</code> that prints "Both are equal".</p>
+<p class="fc"><span class="lbl">Flowchart</span> Start → Input a, b → Is a &gt; b? Yes → Print a. No → Print b → Stop</p>
+<pre class="out"><code>Enter two numbers: 45 72
+Greatest number is 72</code></pre>
+
+<h3><span class="n">Q6</span>Print the seven habits on different lines</h3>
+<p>These are Stephen Covey's <em>7 Habits of Highly Effective People</em>. Use your school's wording if your book lists them differently. Write seven <code>cout</code> lines, each ending in <code>endl</code> so each habit starts on a new line.</p>
+<ol class="plain">
+  <li>Be proactive</li>
+  <li>Begin with the end in mind</li>
+  <li>Put first things first</li>
+  <li>Think win-win</li>
+  <li>Seek first to understand, then to be understood</li>
+  <li>Synergize</li>
+  <li>Sharpen the saw</li>
+</ol>
+<p class="fc"><span class="lbl">Flowchart</span> Start → Print habit 1 → Print habit 2 → ... → Print habit 7 → Stop. One parallelogram with all seven is also fine.</p>
+
+<h3><span class="n">Q7</span>Positive or negative</h3>
+<p>Read a number <code>n</code>. If <code>n &gt; 0</code> it is positive. If <code>n &lt; 0</code> it is negative. Zero is neither, so add a third branch with <code>else if</code> (see <a href="#s3">3.5</a>).</p>
+<p class="fc"><span class="lbl">Flowchart</span> Start → Input n → Is n &gt; 0? Yes → Print "Positive". No → Is n &lt; 0? Yes → Print "Negative". No → Print "Zero" → Stop. That is two diamonds.</p>
+<pre class="out"><code>Enter a number: -8
+-8 is a negative number</code></pre>
+<p>Test with a positive number, a negative number and 0.</p>
+
+<h3><span class="n">Q8</span>Sum if equal, else product</h3>
+<p>Read <code>a</code> and <code>b</code>. Check <code>if (a == b)</code> (two <code>=</code> signs). If true, print <code>a + b</code>. Otherwise print <code>a * b</code>.</p>
+<p class="fc"><span class="lbl">Flowchart</span> Start → Input a, b → Is a == b? Yes → Print a + b. No → Print a × b → Stop</p>
+<pre class="out"><code>Enter two numbers: 6 6
+Both are equal. Sum = 12
+
+Enter two numbers: 4 5
+Not equal. Product = 20</code></pre>
+
+<h3><span class="n">Q9</span>Simple interest</h3>
+<p>The worksheet says SI = P × R × T, but the full formula divides by 100, because R is a percentage:</p>
+<p class="formula">SI = (P × R × T) / 100</p>
+<p>Use the formula with 100 in it, and mention it to the teacher if they ask. Use <code>float</code> for P, R, T and SI, so a rate like 7.5% works.</p>
+<p class="fc"><span class="lbl">Flowchart</span> Start → Input P, R, T → SI = P × R × T / 100 → Print SI → Stop</p>
+<pre class="out"><code>Enter principal: 10000
+Enter rate (%): 5
+Enter time (years): 2
+Simple Interest = 1000</code></pre>
+
+<h3><span class="n">Q10</span>Average of five subjects</h3>
+<p>Read five marks: <code>cin &gt;&gt; m1 &gt;&gt; m2 &gt;&gt; m3 &gt;&gt; m4 &gt;&gt; m5;</code>. Add them, then divide by <code>5.0</code>, not <code>5</code>, so the decimals are kept (<a href="#s3">3.4</a>). Store the average in a <code>float</code>.</p>
+<p class="fc"><span class="lbl">Flowchart</span> Start → Input m1 to m5 → total = m1 + m2 + m3 + m4 + m5 → avg = total / 5 → Print total and avg → Stop</p>
+<pre class="out"><code>Enter marks of 5 subjects: 78 85 90 66 72
+Total = 391
+Average = 78.2</code></pre>
+
+<!-- PART 6 -->
+<h2 id="s6"><span class="n">6</span>Putting the assignment together</h2>
+<p>The worksheet asks for three things per question: the program, the flowchart and the output. Check with your teacher whether they want it handwritten in a notebook or printed.</p>
+<p>For each question, in this order:</p>
+<ol class="plain">
+  <li>The question number and text, as a heading.</li>
+  <li>The program, copied from <code>main.cpp</code>. In a notebook, write it out neatly with the same indentation.</li>
+  <li>The flowchart, drawn on paper or pasted from draw.io.</li>
+  <li>The output: exactly what the black window showed, including the numbers you typed. For a printed file, take a screenshot instead.</li>
+</ol>
+
+<h3>Taking a screenshot of the output</h3>
+<p>While the black output window is open, press <strong>Windows + Shift + S</strong>, drag a box around the window, then paste it (<strong>Ctrl + V</strong>) into Word or Google Docs.</p>
+
+<h3>Checklist before handing in</h3>
+<ul class="check">
+  <li><label><input type="checkbox"> All ten programs run without errors</label></li>
+  <li><label><input type="checkbox"> Every program that reads input prints a message first ("Enter a number:")</label></li>
+  <li><label><input type="checkbox"> Q4, Q5, Q7 and Q8 tested with more than one input, so both branches are shown</label></li>
+  <li><label><input type="checkbox"> Every flowchart starts with Start and ends with Stop</label></li>
+  <li><label><input type="checkbox"> Every decision diamond has both arrows labelled Yes and No</label></li>
+  <li><label><input type="checkbox"> The output written down matches what the program really printed</label></li>
+</ul>
+
+<!-- ANSWER KEY -->
+<section class="appendix">
+<h2 id="apx-a"><span class="n">A</span>Answer key</h2>
+<p class="srcnote">Complete working programs, for checking. Each one stays closed until you open it. Try first: the learning happens in fixing your own errors.</p>
+
+<details><summary>Q1. Print a message</summary>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    cout &lt;&lt; "Hard work is the key of success" &lt;&lt; endl;
+    return 0;
+}</code></pre></details>
+
+<details><summary>Q2. Sum of two fixed numbers</summary>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    int a = 25, b = 17;
+    int sum = a + b;
+    cout &lt;&lt; "Sum = " &lt;&lt; sum &lt;&lt; endl;
+    return 0;
+}</code></pre></details>
+
+<details><summary>Q3. Accept two numbers and find the sum</summary>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    int a, b, sum;
+    cout &lt;&lt; "Enter two numbers: ";
+    cin &gt;&gt; a &gt;&gt; b;
+    sum = a + b;
+    cout &lt;&lt; "Sum = " &lt;&lt; sum &lt;&lt; endl;
+    return 0;
+}</code></pre></details>
+
+<details><summary>Q4. Eligible to vote</summary>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    int age;
+    cout &lt;&lt; "Enter your age: ";
+    cin &gt;&gt; age;
+    if (age &gt;= 18)
+        cout &lt;&lt; "Eligible to vote" &lt;&lt; endl;
+    else
+        cout &lt;&lt; "Not eligible to vote" &lt;&lt; endl;
+    return 0;
+}</code></pre></details>
+
+<details><summary>Q5. Greatest of two numbers</summary>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    int a, b;
+    cout &lt;&lt; "Enter two numbers: ";
+    cin &gt;&gt; a &gt;&gt; b;
+    if (a &gt; b)
+        cout &lt;&lt; "Greatest number is " &lt;&lt; a &lt;&lt; endl;
+    else if (b &gt; a)
+        cout &lt;&lt; "Greatest number is " &lt;&lt; b &lt;&lt; endl;
+    else
+        cout &lt;&lt; "Both numbers are equal" &lt;&lt; endl;
+    return 0;
+}</code></pre></details>
+
+<details><summary>Q6. Seven habits</summary>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    cout &lt;&lt; "1. Be proactive" &lt;&lt; endl;
+    cout &lt;&lt; "2. Begin with the end in mind" &lt;&lt; endl;
+    cout &lt;&lt; "3. Put first things first" &lt;&lt; endl;
+    cout &lt;&lt; "4. Think win-win" &lt;&lt; endl;
+    cout &lt;&lt; "5. Seek first to understand, then to be understood" &lt;&lt; endl;
+    cout &lt;&lt; "6. Synergize" &lt;&lt; endl;
+    cout &lt;&lt; "7. Sharpen the saw" &lt;&lt; endl;
+    return 0;
+}</code></pre></details>
+
+<details><summary>Q7. Positive or negative</summary>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    int n;
+    cout &lt;&lt; "Enter a number: ";
+    cin &gt;&gt; n;
+    if (n &gt; 0)
+        cout &lt;&lt; n &lt;&lt; " is a positive number" &lt;&lt; endl;
+    else if (n &lt; 0)
+        cout &lt;&lt; n &lt;&lt; " is a negative number" &lt;&lt; endl;
+    else
+        cout &lt;&lt; "The number is zero" &lt;&lt; endl;
+    return 0;
+}</code></pre></details>
+
+<details><summary>Q8. Sum if equal, else product</summary>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    int a, b;
+    cout &lt;&lt; "Enter two numbers: ";
+    cin &gt;&gt; a &gt;&gt; b;
+    if (a == b)
+        cout &lt;&lt; "Both are equal. Sum = " &lt;&lt; a + b &lt;&lt; endl;
+    else
+        cout &lt;&lt; "Not equal. Product = " &lt;&lt; a * b &lt;&lt; endl;
+    return 0;
+}</code></pre></details>
+
+<details><summary>Q9. Simple interest</summary>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    float p, r, t, si;
+    cout &lt;&lt; "Enter principal: ";
+    cin &gt;&gt; p;
+    cout &lt;&lt; "Enter rate (%): ";
+    cin &gt;&gt; r;
+    cout &lt;&lt; "Enter time (years): ";
+    cin &gt;&gt; t;
+    si = (p * r * t) / 100;
+    cout &lt;&lt; "Simple Interest = " &lt;&lt; si &lt;&lt; endl;
+    return 0;
+}</code></pre></details>
+
+<details><summary>Q10. Average of five subjects</summary>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    int m1, m2, m3, m4, m5, total;
+    float avg;
+    cout &lt;&lt; "Enter marks of 5 subjects: ";
+    cin &gt;&gt; m1 &gt;&gt; m2 &gt;&gt; m3 &gt;&gt; m4 &gt;&gt; m5;
+    total = m1 + m2 + m3 + m4 + m5;
+    avg = total / 5.0;
+    cout &lt;&lt; "Total = " &lt;&lt; total &lt;&lt; endl;
+    cout &lt;&lt; "Average = " &lt;&lt; avg &lt;&lt; endl;
+    return 0;
+}</code></pre></details>
+</section>
+
+<footer>
+  <p class="updated">Last updated 16 December 2026. The Code::Blocks download page and menu names may change with new versions.</p>
+  <p>C++ starter guide · Worksheet 1 · Class VII</p>
+</footer>
+</main>
+</div>
+
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a.t'));
+  var targets=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+  function onScroll(){
+    var idx=-1;
+    for(var i=0;i<targets.length;i++){ if(targets[i] && targets[i].getBoundingClientRect().top<=90) idx=i; }
+    links.forEach(function(a,i){a.classList.toggle('active',i===idx);});
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+  onScroll();
+})();
+</script>
+<script>
+(function(){
+  var sb=document.getElementById('sidebar'), btn=sb&&sb.querySelector('.toc-toggle'), cur=document.getElementById('tocCurrent');
+  if(!btn) return;
+  function set(open){ sb.classList.toggle('open',open); btn.setAttribute('aria-expanded',open?'true':'false'); }
+  btn.addEventListener('click',function(){ set(!sb.classList.contains('open')); });
+  sb.querySelectorAll('.toc a').forEach(function(a){ a.addEventListener('click',function(){ set(false); }); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape' && sb.classList.contains('open')){ set(false); btn.focus(); }});
+  function label(){
+    var a=sb.querySelector('.toc a.t.active'); if(!cur) return;
+    if(!a){ cur.textContent=''; return; }
+    var k=a.querySelector('.k'), kt=k?k.textContent.trim():'';
+    var t=a.textContent.trim(); if(kt && t.indexOf(kt)===0) t=t.slice(kt.length).trim();
+    cur.textContent=kt?kt+' · '+t:t;
+  }
+  window.addEventListener('scroll',label,{passive:true}); label();
+})();
+</script>
+</body>
+</html>
