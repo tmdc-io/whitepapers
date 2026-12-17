@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How the Gensler DataOS compromise occurred</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* House style, Nisaba v2.1.
+   Blue = the subject. Amber = a boundary, a claim or a caution. Green = a pass, or what exists now. */
+:root{
+  --paper:#fbfbfa; --svg-bg:#ffffff; --ink:#16202b; --ink-soft:#5b6571; --line:#d9dee4;
+  --engine-tint:#f1f3f5; --sub:#f6f7f8; --code-bg:#f1f3f5;
+  --accent:#1f5fd1; --accent-tint:#e7eefb; --accent-ink:#163f8c; --accent-line:#b9cdf3;
+  --amber:#9a5500; --amber-tint:#fbf1e3; --amber-ink:#8a4c00;
+  --green:#1e7a4c; --green-tint:#e5f4ec; --green-ink:#1e7a4c;
+  --f-display:"Instrument Sans","Inter",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --toc-w:220px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#11161c; --svg-bg:#171e26; --ink:#e7ebef; --ink-soft:#9aa4ae; --line:#2c3640;
+    --engine-tint:#1d252e; --sub:#141a21; --code-bg:#1d252e;
+    --accent:#7aa7ff; --accent-tint:#1b2a44; --accent-ink:#b9cffd; --accent-line:#2f4a78;
+    --amber:#f0b366; --amber-tint:#33270f; --amber-ink:#f0b366;
+    --green:#6fd3a0; --green-tint:#14301f; --green-ink:#6fd3a0;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11161c; --svg-bg:#171e26; --ink:#e7ebef; --ink-soft:#9aa4ae; --line:#2c3640;
+  --engine-tint:#1d252e; --sub:#141a21; --code-bg:#1d252e;
+  --accent:#7aa7ff; --accent-tint:#1b2a44; --accent-ink:#b9cffd; --accent-line:#2f4a78;
+  --amber:#f0b366; --amber-tint:#33270f; --amber-ink:#f0b366;
+  --green:#6fd3a0; --green-tint:#14301f; --green-ink:#6fd3a0;
+  color-scheme:dark;
+}
+:root{ box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+*,*::before,*::after{ box-sizing:inherit; }
+[hidden]{ display:none!important; }
+html{ scroll-behavior:smooth; scroll-padding-top:calc(24px + env(safe-area-inset-top,0px)); background:var(--paper); }
+body{ margin:0; -webkit-text-size-adjust:100%; background:var(--paper); color:var(--ink); font-family:var(--f-body); font-size:16px; line-height:1.62; }
+a{ color:var(--accent); }
+:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:3px; }
+strong{ font-weight:600; }
+code{ font-family:var(--f-mono); font-size:.88em; background:var(--code-bg); padding:0 4px; border-radius:3px; }
+
+/* Layout: sidebar from 900px, one centered column of text */
+.layout{ display:grid; grid-template-columns:var(--toc-w) minmax(0,760px); gap:48px; justify-content:center; max-width:1120px; margin:0 auto; padding:48px max(24px,env(safe-area-inset-right,0px)) 96px max(24px,env(safe-area-inset-left,0px)); }
+main{ min-width:0; }
+
+/* Sidebar: Home link, Contents label, numbered list */
+.sidebar{ position:relative; }
+.toc{ position:sticky; top:calc(32px + env(safe-area-inset-top,0px)); max-height:calc(100vh - 64px); overflow-y:auto; font-size:13px; scrollbar-width:thin; }
+.tochome{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:var(--ink-soft); text-decoration:none; margin:0 0 16px; }
+.tochome:hover,.tochome:focus-visible{ color:var(--ink); }
+.toc-title{ font-family:var(--f-display); font-weight:600; letter-spacing:.06em; text-transform:uppercase; font-size:12px; color:var(--ink-soft); margin:0 0 10px; }
+.toc a.t{ display:flex; gap:8px; color:var(--ink-soft); text-decoration:none; line-height:1.4; padding:3px 0; }
+.toc a.t .k{ font-family:var(--f-mono); font-size:12px; color:var(--accent); min-width:14px; padding-top:1px; flex:none; }
+.toc a.t:hover{ color:var(--ink); }
+.toc a.t.active{ color:var(--ink); font-weight:600; }
+.toc a.t.sub{ display:block; font-size:12.5px; line-height:1.35; padding:3px 0 3px 12px; margin-left:6px; border-left:2px solid var(--line); }
+.toc a.t.sub.active{ border-left-color:var(--accent); font-weight:500; }
+
+/* Header */
+.eyebrow{ font-family:var(--f-display); font-weight:600; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+h1{ font-family:var(--f-display); font-weight:700; font-size:clamp(30px,4.4vw,44px); line-height:1.1; letter-spacing:-.015em; margin:8px 0 10px; text-wrap:balance; }
+.byline{ font-size:14px; color:var(--ink-soft); margin:0 0 28px; }
+.lead{ font-size:19px; line-height:1.55; }
+.callout{ border:1px solid var(--accent); background:var(--accent-tint); border-radius:10px; padding:16px 20px; margin:20px 0; }
+.callout .label{ display:block; font-family:var(--f-display); font-weight:600; font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--accent); margin-bottom:6px; }
+.callout ul{ margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; }
+.callout p:last-child{ margin-bottom:0; }
+.seam{ font-size:14.5px; color:var(--ink-soft); border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:10px 2px; margin:22px 0; }
+.seam + .seam{ margin-top:-22px; border-top:none; }
+
+/* Sections */
+h2{ font-family:var(--f-display); font-weight:700; font-size:clamp(22px,2.6vw,28px); line-height:1.2; letter-spacing:-.01em; margin:64px 0 12px; text-wrap:balance; }
+h2 .n{ font-family:var(--f-mono); font-size:14px; color:var(--accent); margin-right:10px; vertical-align:3px; }
+h3{ font-family:var(--f-display); font-weight:600; font-size:20px; line-height:1.3; margin:32px 0 8px; }
+h3 .n{ font-family:var(--f-mono); font-size:13px; color:var(--accent); margin-right:8px; vertical-align:2px; font-weight:500; }
+p{ margin:0 0 14px; }
+main > p, .meaning p{ max-width:72ch; }
+ul.plain, ol.plain{ padding-left:22px; margin:0 0 14px; display:flex; flex-direction:column; gap:6px; }
+.appendix{ margin-top:80px; padding-top:20px; border-top:2px solid var(--line); }
+
+/* Terms used below */
+.terms th[scope="row"]{ width:170px; white-space:normal; }
+@media (max-width:600px){ .terms th[scope="row"]{ width:110px; } }
+
+/* Tables */
+.tbl{ overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--svg-bg); margin:16px 0; }
+table{ border-collapse:collapse; width:100%; font-size:14.5px; }
+th,td{ text-align:left; vertical-align:top; padding:10px 14px; border-bottom:1px solid var(--line); }
+th{ font-family:var(--f-display); font-weight:600; font-size:13px; color:var(--ink-soft); background:var(--engine-tint); }
+th[scope="row"]{ font-size:14.5px; color:var(--ink); background:transparent; }
+tr:last-child td, tr:last-child th{ border-bottom:0; }
+
+/* Figures: a title that states the takeaway, a line on how to read it, the figure, a note */
+.ftitle{ font-family:var(--f-display); font-weight:600; font-size:16px; margin:0 0 4px; }
+.fsub{ font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; }
+figure.diag, .figure{ margin:28px 0; }
+.diag-scroll{ overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--svg-bg); }
+figure.diag svg{ width:100%; min-width:600px; height:auto; display:block; }
+figure.diag figcaption, .figure figcaption{ font-size:13px; color:var(--ink-soft); margin-top:10px; }
+figure.diag text{ font-family:var(--f-body); fill:var(--ink); }
+figure.diag text.mono{ font-family:var(--f-mono); }
+figure.diag .t-s{ fill:var(--ink-soft); }
+figure.diag .t-a{ fill:var(--accent); }
+figure.diag .t-am{ fill:var(--amber-ink); }
+figure.diag .t-g{ fill:var(--green-ink); }
+.bx-n{ fill:var(--engine-tint); stroke:var(--line); }
+.bx-a{ fill:var(--accent-tint); stroke:var(--accent); stroke-width:1.5; }
+.bx-w{ fill:var(--svg-bg); stroke:var(--accent-line); }
+.bx-am{ fill:var(--amber-tint); stroke:var(--amber); }
+.bx-g{ fill:var(--green-tint); stroke:var(--green); }
+.bx-s{ fill:var(--sub); stroke:var(--line); }
+.ln{ stroke:var(--ink-soft); stroke-width:1.5; fill:none; }
+.ln-a{ stroke:var(--accent); stroke-width:2.5; fill:none; }
+.ln-am{ stroke:var(--amber); stroke-width:1.5; fill:none; stroke-dasharray:5 5; }
+.dash-am{ fill:none; stroke:var(--amber); stroke-width:1.8; stroke-dasharray:9 7; }
+.grid{ stroke:var(--line); stroke-width:1; stroke-dasharray:4 5; }
+.axis{ stroke:var(--ink-soft); stroke-width:1.2; }
+.arrowhead{ fill:var(--ink-soft); stroke:none; }
+.band-am{ fill:var(--amber-tint); }
+.ring-a{ fill:none; stroke:var(--accent); stroke-width:1.5; stroke-dasharray:5 5; }
+.dot-q{ fill:var(--accent); }
+.node-n{ fill:var(--svg-bg); stroke:var(--ink-soft); stroke-width:1.5; }
+.node-a{ fill:var(--accent-tint); stroke:var(--accent); stroke-width:2; }
+.node-am{ fill:var(--amber-tint); stroke:var(--amber); stroke-width:2; stroke-dasharray:4 3; }
+.faded{ opacity:.45; }
+figure.spot{ margin:14px 0 18px; }
+figure.spot .diag-scroll{ background:var(--sub); }
+figure.spot svg{ min-width:560px; }
+figure.spot figcaption{ font-size:12.5px; }
+
+/* HTML figure: journey grid (stages across, lanes down). Stacks into cards under 860px */
+.journey{ display:grid; grid-template-columns:140px repeat(var(--cols,4),minmax(0,1fr)); gap:8px; font-size:13.5px; line-height:1.4; }
+.journey .hd{ font-family:var(--f-display); font-weight:700; font-size:15px; padding:10px 12px; border-radius:10px; background:var(--accent-tint); color:var(--accent-ink); }
+.journey .hd small{ display:block; font-family:var(--f-mono); font-weight:400; font-size:12px; margin-bottom:2px; }
+.journey .hd.wall{ background:var(--amber-tint); color:var(--amber-ink); border:2px dashed var(--amber); }
+.journey .lane{ font-family:var(--f-display); font-weight:600; font-size:13px; color:var(--ink-soft); padding:10px 0; }
+.journey .c{ background:var(--svg-bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+.journey .c.us{ border-color:var(--accent); border-width:1.5px; }
+.journey .corner{ visibility:hidden; }
+
+/* HTML figure: compact chain (teach). One row of short labels: problem, idea, problem, idea */
+ol.chain{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px 0; font-size:14px; }
+ol.chain li{ position:relative; padding:6px 12px; border-radius:999px; line-height:1.3; margin-right:28px; }
+ol.chain li:not(:last-child)::after{ content:""; position:absolute; right:-24px; top:50%; width:20px; border-top:2px solid var(--ink-soft); }
+ol.chain li:last-child{ margin-right:0; }
+ol.chain li.pr{ background:var(--amber-tint); color:var(--amber-ink); }
+ol.chain li.idea{ background:var(--accent-tint); color:var(--accent-ink); font-weight:600; }
+ol.chain li.idea b{ font-family:var(--f-display); }
+ol.chain li.end{ background:var(--engine-tint); color:var(--ink-soft); }
+
+/* HTML figure: numbered steps grouped in stages */
+.stage{ margin-top:32px; }
+.stage > .shd{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; border-bottom:2px solid var(--accent); padding-bottom:8px; margin-bottom:8px; }
+.stage > .shd b{ font-family:var(--f-display); font-size:20px; }
+.stage > .shd span{ font-size:14px; color:var(--ink-soft); }
+.stage.wallst > .shd{ border-bottom-color:var(--amber); }
+.step{ display:grid; grid-template-columns:44px minmax(0,1fr); gap:0 14px; padding:18px 0; border-bottom:1px solid var(--line); }
+.step .num{ font-family:var(--f-display); font-weight:700; font-size:15px; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:var(--accent-tint); color:var(--accent-ink); }
+.step h3{ margin-top:4px; }
+.step p:last-child{ margin-bottom:0; }
+.meta{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
+.meta div{ border-radius:10px; padding:10px 14px; font-size:14px; line-height:1.45; }
+.meta .plan{ background:var(--engine-tint); }
+.meta .us{ background:var(--accent-tint); color:var(--accent-ink); }
+.meta b{ display:block; font-family:var(--f-display); font-size:12px; letter-spacing:.06em; text-transform:uppercase; margin-bottom:3px; }
+.meta .plan b{ color:var(--ink-soft); }
+
+/* HTML figure: coverage matrix with full, part and none marks */
+.cov th,.cov td{ text-align:center; padding:10px 8px; }
+.cov thead th{ vertical-align:bottom; line-height:1.3; }
+.cov th[scope="row"],.cov thead th:first-child{ text-align:left; }
+.cov tr.us-row th,.cov tr.us-row td{ background:var(--accent-tint); }
+.mk{ display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:-1px; }
+.mk.full{ background:var(--green); }
+.mk.part{ background:linear-gradient(90deg,var(--amber) 50%,transparent 50%); border:1.5px solid var(--amber); }
+.mk.none{ border:1.5px solid var(--ink-soft); }
+
+/* Interactive two-axis map */
+.dot{ cursor:pointer; outline:none; }
+.dot .ring{ stroke:transparent; stroke-width:3; fill:none; }
+.dot .solid{ fill:var(--accent); }
+.dot .hollow{ fill:var(--svg-bg); stroke:var(--amber); stroke-width:2.2; }
+.dot .num{ font-family:var(--f-mono); font-size:10px; font-weight:600; text-anchor:middle; }
+.dot .solid + .num{ fill:var(--svg-bg); }
+.dot .hollow + .num{ fill:var(--amber-ink); }
+.dot:hover .ring,.dot:focus-visible .ring,.dot.sel .ring{ stroke:var(--accent); }
+.dot text.lab{ font-size:12.5px; }
+.panel{ border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:0 10px 10px 0; padding:12px 14px; margin-top:10px; background:var(--accent-tint); min-height:92px; }
+.panel .lbl{ display:block; margin-bottom:4px; }
+.panel p{ margin-bottom:6px; font-size:14.5px; }
+.panel p:last-child{ margin-bottom:0; }
+.legend{ display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13.5px; color:var(--ink-soft); margin-top:8px; }
+.legend .l-solid::before,.legend .l-hollow::before{ content:""; display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+.legend .l-solid::before{ background:var(--accent); }
+.legend .l-hollow::before{ border:2px solid var(--amber); background:var(--svg-bg); }
+.hint{ font-style:italic; font-size:14.5px; color:var(--ink-soft); margin:18px 0 -8px; display:flex; align-items:center; gap:8px; }
+.hint-mark{ width:12px; height:12px; border-radius:50%; border:2px solid var(--accent); flex:none; }
+
+/* Catalogue entries */
+.meaning{ margin:32px 0 36px; }
+.meaning h3{ padding-top:20px; border-top:1px solid var(--line); margin-top:0; }
+.glance{ font-family:var(--f-mono); font-size:12px; color:var(--ink-soft); margin:0 0 12px; display:flex; flex-wrap:wrap; column-gap:18px; row-gap:2px; }
+.glance i{ font-style:normal; }
+.glance span{ color:var(--accent); font-weight:600; text-transform:uppercase; letter-spacing:.08em; font-size:11px; margin-right:5px; }
+.lbl{ font-family:var(--f-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+.verdict{ display:inline-block; font-family:var(--f-mono); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:1px 8px; border-radius:999px; margin-right:6px; vertical-align:1px; }
+.v-sig{ background:var(--green-tint); color:var(--green-ink); }
+.v-mix{ background:var(--accent-tint); color:var(--accent-ink); }
+.v-mkt{ background:var(--amber-tint); color:var(--amber-ink); }
+.tag{ display:inline-block; font-family:var(--f-mono); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--amber-ink); background:var(--amber-tint); border-radius:999px; padding:1px 8px; vertical-align:3px; margin-left:6px; }
+.st{ display:inline-block; font-family:var(--f-mono); font-size:12px; font-weight:500; padding:1px 7px; border-radius:999px; white-space:nowrap; vertical-align:1px; }
+.st-now{ background:var(--green-tint); color:var(--green-ink); }
+.st-new{ background:var(--accent-tint); color:var(--accent-ink); }
+.ask{ border-left:3px solid var(--amber); background:var(--amber-tint); padding:9px 13px; margin:10px 0 4px; font-size:14.5px; border-radius:0 8px 8px 0; }
+.ask .lbl{ color:var(--amber-ink); margin-right:6px; }
+.hook{ border-left:3px solid var(--accent); background:var(--accent-tint); padding:12px 14px; margin-top:14px; font-size:15px; border-radius:0 8px 8px 0; }
+.hook p:last-child{ margin-bottom:0; }
+
+/* Sources and footer */
+.ref{ font-size:14.5px; padding-left:20px; display:flex; flex-direction:column; gap:6px; }
+.srcnote{ font-size:13.5px; color:var(--ink-soft); }
+footer{ margin-top:64px; padding-top:18px; border-top:1px solid var(--line); color:var(--ink-soft); font-size:13px; }
+footer p{ margin:0 0 4px; }
+.updated{ font-family:var(--f-mono); font-size:12px; }
+
+/* Under 900px: the sidebar becomes a sticky menu bar */
+.toc-toggle{ display:none; }
+@media (max-width:899px){
+  .layout{ display:block; padding:0 max(16px,env(safe-area-inset-right,0px)) 72px max(16px,env(safe-area-inset-left,0px)); }
+  html{ scroll-padding-top:calc(60px + env(safe-area-inset-top,0px)); }
+  .sidebar{ position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:var(--paper); border-bottom:1px solid var(--line); margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 28px calc(-1 * max(16px,env(safe-area-inset-left,0px))); padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px)); }
+  .toc-toggle{ display:flex; align-items:center; gap:10px; width:100%; min-height:44px; background:none; border:none; color:var(--ink); font:inherit; font-size:14px; padding:12px 0; cursor:pointer; text-align:left; }
+  .toc-toggle-label{ font-family:var(--f-mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft); }
+  .toc-current{ margin-left:auto; font-size:13px; color:var(--accent); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%; }
+  .burger{ position:relative; width:20px; height:14px; flex:none; }
+  .burger span{ position:absolute; left:0; width:20px; height:2px; background:var(--ink); border-radius:1px; transition:transform .2s ease,opacity .2s ease; }
+  .burger span:nth-child(1){ top:0; } .burger span:nth-child(2){ top:6px; } .burger span:nth-child(3){ top:12px; }
+  .sidebar.open .burger span:nth-child(1){ transform:translateY(6px) rotate(45deg); }
+  .sidebar.open .burger span:nth-child(2){ opacity:0; }
+  .sidebar.open .burger span:nth-child(3){ transform:translateY(-6px) rotate(-45deg); }
+  .sidebar .toc{ display:none; position:static; padding:0 0 14px; max-height:calc(70vh - env(safe-area-inset-top,0px)); }
+  .sidebar .toc-title{ display:none; }
+  .sidebar.open .toc{ display:block; }
+  .toc a.t{ font-size:14.5px; padding:5px 0; }
+  .toc a.t.sub{ font-size:14px; }
+  h2{ margin-top:48px; }
+}
+@media (max-width:860px){
+  .journey{ display:flex; flex-direction:column; }
+  .journey .lane,.journey .corner{ display:none; }
+  .journey .hd{ margin-top:10px; }
+  .journey .c::before{ content:attr(data-l); display:block; font-family:var(--f-display); font-weight:600; font-size:12px; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:2px; }
+  .journey .s1{ order:1; } .journey .s2{ order:2; } .journey .s3{ order:3; } .journey .s4{ order:4; } .journey .s5{ order:5; }
+  .meta{ grid-template-columns:minmax(0,1fr); }
+  .step{ grid-template-columns:minmax(0,1fr); gap:8px; }
+}
+@media (max-width:520px){ body{ font-size:15px; } .lead{ font-size:17.5px; } }
+@media (prefers-reduced-motion:reduce){ html{ scroll-behavior:auto; } .burger span{ transition:none; } }
+
+/* Page layout: one column, no sidebar */
+.wrap{ max-width:860px; margin:0 auto; padding:48px 24px 96px; }
+.topnav{ display:flex; gap:18px; font-size:13.5px; margin:18px 0 0; }
+.topnav a{ text-decoration:none; border-bottom:1px solid var(--accent-line); }
+.life{ stroke:var(--line); stroke-width:1; stroke-dasharray:3 4; }
+ol.chain li{ margin-right:22px; font-size:13px; }
+ol.chain li:not(:last-child)::after{ right:-19px; width:16px; }
+ol.chain a{ color:inherit; text-decoration:none; }
+/* Minimap of the methods */
+.mm-scroll{ overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--svg-bg); padding:14px 10px 12px; margin:14px 0 6px; }
+.minimap{ display:grid; grid-template-columns:repeat(8,minmax(78px,1fr)); min-width:660px; row-gap:0; }
+.mm-zone{ font-family:var(--f-mono); font-size:10.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); text-align:center; border-bottom:2px solid var(--accent-line); margin:0 8px 12px; padding-bottom:4px; white-space:nowrap; }
+.mm-zone.am{ border-bottom-color:var(--amber); color:var(--amber-ink); }
+.mm-step{ position:relative; text-align:center; text-decoration:none; color:var(--ink); font-size:11.5px; line-height:1.3; padding:0 4px; }
+.mm-step .num, .mm-loop .num{ display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--accent-tint); border:1.5px solid var(--accent); color:var(--accent-ink); font-family:var(--f-mono); font-size:12px; font-weight:600; }
+.mm-step .num{ margin:0 auto 6px; }
+.mm-step.am .num{ background:var(--amber-tint); border-color:var(--amber); color:var(--amber-ink); }
+.mm-step:not(.last)::before{ content:""; position:absolute; top:13px; left:calc(50% + 17px); width:calc(100% - 36px); border-top:1.5px solid var(--ink-soft); }
+.mm-step:not(.last)::after{ content:""; position:absolute; top:9.5px; left:calc(150% - 26px); width:7px; height:7px; border-top:1.5px solid var(--ink-soft); border-right:1.5px solid var(--ink-soft); transform:rotate(45deg); }
+.mm-step:hover, .mm-loop:hover{ color:var(--accent); }
+.mm-loop{ grid-column:4 / span 5; display:flex; align-items:center; gap:8px; margin:14px 8px 0; padding:6px 10px; border:1px dashed var(--line); border-radius:999px; font-size:11.5px; color:var(--ink-soft); text-decoration:none; }
+.mm-loop .num{ width:22px; height:22px; font-size:11px; flex:none; }
+/* Technique blocks */
+.tech{ border-top:1px solid var(--line); padding-top:22px; margin-top:30px; }
+.tech h3{ margin-top:0; }
+.tech .diag-scroll{ margin:12px 0; }
+.tech svg{ width:100%; min-width:600px; height:auto; display:block; }
+.tech svg text{ font-family:var(--f-body); fill:var(--ink); }
+.tech svg text.mono{ font-family:var(--f-mono); }
+.tech svg .t-s{ fill:var(--ink-soft); } .tech svg .t-am{ fill:var(--amber-ink); } .tech svg .t-a{ fill:var(--accent); }
+.meta .plan b{ color:var(--ink-soft); }
+/* Timeline */
+.controls{ position:sticky; top:0; z-index:5; background:var(--paper); border-bottom:1px solid var(--line); padding:10px 0; margin:14px 0 8px; display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; font-size:13px; }
+.controls .grp{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.controls .glab{ font-family:var(--f-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); margin-right:2px; }
+.controls button{ font:inherit; font-size:13px; padding:4px 11px; border-radius:999px; border:1px solid var(--line); background:var(--svg-bg); color:var(--ink); cursor:pointer; }
+.controls button[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:var(--svg-bg); font-weight:600; }
+.controls select{ font:inherit; font-size:13px; padding:4px 26px 4px 10px; border-radius:999px; border:1px solid var(--line); background:var(--svg-bg); color:var(--ink); cursor:pointer; }
+.legendrow{ align-items:center; }
+.iconbtns{ margin-left:auto; display:inline-flex; gap:4px; }
+.iconbtns button{ display:grid; place-items:center; width:30px; height:30px; border-radius:8px; border:1px solid var(--line); background:var(--svg-bg); color:var(--ink-soft); cursor:pointer; padding:0; }
+.iconbtns button:hover{ color:var(--accent); border-color:var(--accent); }
+.controls .count{ margin-left:auto; color:var(--ink-soft); font-family:var(--f-mono); font-size:12px; }
+.noscript-note{ font-size:13px; color:var(--ink-soft); }
+.tl{ position:relative; margin:8px 0 0; }
+.tl .day{ font-family:var(--f-display); font-weight:700; font-size:17px; margin:26px 0 10px; padding:6px 12px; background:var(--accent-tint); color:var(--accent-ink); border-radius:8px; }
+.tl .ev{ display:grid; grid-template-columns:128px 26px minmax(0,1fr); }
+.tl .ev[hidden]{ display:none; }
+.tl .tm{ font-family:var(--f-mono); font-size:13px; font-weight:600; text-align:right; padding-top:11px; line-height:1.35; }
+.tl .tm small{ display:block; font-weight:400; color:var(--ink-soft); font-size:11.5px; }
+.tl .rail{ position:relative; }
+.tl .rail::before{ content:""; position:absolute; left:12px; top:0; bottom:0; width:2px; background:var(--line); }
+.tl .rail::after{ content:""; position:absolute; left:6px; top:13px; width:14px; height:14px; border-radius:50%; background:var(--accent); border:3px solid var(--paper); box-sizing:border-box; }
+.tl .ev.d .rail::after{ background:var(--green); }
+.tl .ev.u .rail::after{ background:var(--amber); }
+.tl .ev.key .rail::after{ left:3px; top:10px; width:20px; height:20px; }
+.tl .card{ margin:5px 0 5px 6px; border:1px solid var(--line); border-radius:10px; background:var(--svg-bg); }
+.tl .ev.key .card{ border-color:var(--accent); border-width:1.5px; }
+.tl .ev.d.key .card{ border-color:var(--green); }
+.tl details > summary, .tl .card > .plainrow{ list-style:none; cursor:pointer; padding:9px 14px; display:flex; gap:10px; align-items:baseline; }
+.tl .card > .plainrow{ cursor:default; }
+.tl details > summary::-webkit-details-marker{ display:none; }
+.tl details > summary::after{ content:"+"; margin-left:auto; font-family:var(--f-mono); color:var(--ink-soft); }
+.tl details[open] > summary::after{ content:"\2212"; }
+.tl .ttl{ font-weight:600; font-size:14.5px; line-height:1.4; }
+.tl .ev:not(.key) .ttl{ font-weight:500; }
+.tl .more{ padding:0 14px 12px; font-size:14px; color:var(--ink); }
+.tl .more p{ margin:0 0 8px; }
+.tl .more .src{ font-size:12.5px; color:var(--ink-soft); }
+.chip{ display:inline-block; font-family:var(--f-mono); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:1px 8px; border-radius:999px; white-space:nowrap; background:var(--engine-tint); color:var(--ink-soft); }
+.chip.a{ background:var(--accent-tint); color:var(--accent-ink); } .chip.d{ background:var(--green-tint); color:var(--green-ink); } .chip.u{ background:var(--amber-tint); color:var(--amber-ink); }
+.legendrow{ display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13px; color:var(--ink-soft); margin:6px 0 0; }
+.legendrow i{ display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+.next{ border:1px dashed var(--line); border-radius:10px; padding:14px 18px; margin-top:56px; color:var(--ink-soft); font-size:14px; }
+@media (max-width:640px){ .tl .ev{ grid-template-columns:86px 22px minmax(0,1fr); } .tl .tm{ font-size:12px; } .meta{ grid-template-columns:minmax(0,1fr); } }
+@media print{ .controls,.iconbtns{ display:none; } .tl .ev[hidden]{ display:grid; } .tl details > .more{ display:block; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="eyebrow">Modern SRE</div>
+<h1>How the Gensler DataOS compromise occurred</h1>
+<p class="byline">Executive report · 17 December 2026 · Animesh</p>
+<p class="lead">An attacker entered the DataOS cluster of Gensler on 15 December 2026 and worked inside it for about 36 hours. This page explains the method of the attacker and then shows the sequence of events.</p>
+
+<div class="callout">
+  <span class="label">In short</span>
+  <ul>
+    <li>The attacker did not break any software. Each step used a normal feature and a credential that the step before it exposed.</li>
+    <li>The entry point was a default password on Superset. The turning point was Themis, the query engine that can load program code.</li>
+    <li>From the cluster, the attacker reached the Gensler network and logged in to two SQL Servers.</li>
+    <li>Gensler raised alerts after 34 hours 19 minutes. Containment started 90 minutes later.</li>
+  </ul>
+</div>
+<nav class="topnav" aria-label="Sections"><a href="#s1">1. How the attacker worked</a><a href="#s2">2. What occurred, and when</a></nav>
+
+<h2 id="s1"><span class="n">1</span>How the attacker worked</h2>
+<p>The attacker used nine methods. The map below shows their order and the place of each one. Select a number to go to that method. This section has no clock times. Section 2 has them.</p>
+<div class="mm-scroll"><nav class="minimap" aria-label="Map of the nine methods"><div class="mm-zone" style="grid-column:1 / span 3">Through Superset</div><div class="mm-zone" style="grid-column:4 / span 4">Inside the cluster</div><div class="mm-zone am" style="grid-column:8 / span 1">Gensler</div><a class="mm-step" href="#t1"><span class="num">1</span>Open login</a><a class="mm-step" href="#t2"><span class="num">2</span>Stored API key</a><a class="mm-step" href="#t3"><span class="num">3</span>Move to Themis</a><a class="mm-step" href="#t4"><span class="num">4</span>Code from a JAR</a><a class="mm-step" href="#t5"><span class="num">5</span>Pod identity</a><a class="mm-step" href="#t6"><span class="num">6</span>Root on nodes</a><a class="mm-step" href="#t7"><span class="num">7</span>Ways in and out</a><a class="mm-step am last" href="#t8"><span class="num">8</span>Gensler systems</a><a class="mm-loop" href="#t9"><span class="num">9</span>Automation: one loop repeated methods 4 to 8, about 160 times</a></nav></div>
+<section class="tech" id="t1">
+<h3><span class="n">1.1</span>Enter through an open login</h3>
+<div class="diag-scroll"><svg viewBox="0 0 720 100" role="img" aria-label="The attacker reached an admin session through the Superset login page"><defs><marker id="m1" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs><rect x="16.0" y="14" width="149.5" height="72" rx="7" class="bx-am"/><text x="90.8" y="46.0" text-anchor="middle" font-size="13" font-weight="600" class="t-am">Attacker</text><text x="90.8" y="63.0" text-anchor="middle" font-size="11" class="t-am">On the internet</text><line x1="165.5" y1="50" x2="190.5" y2="50" class="ln" marker-end="url(#m1)"/><rect x="195.5" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="270.2" y="46.0" text-anchor="middle" font-size="13" font-weight="600">Superset login</text><text x="270.2" y="63.0" text-anchor="middle" font-size="11" class="t-s">Open to the internet</text><line x1="345.0" y1="50" x2="370.0" y2="50" class="ln" marker-end="url(#m1)"/><rect x="375.0" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="449.8" y="46.0" text-anchor="middle" font-size="13" font-weight="600">Default password</text><text x="449.8" y="63.0" text-anchor="middle" font-size="11" class="t-s">Never changed</text><line x1="524.5" y1="50" x2="549.5" y2="50" class="ln" marker-end="url(#m1)"/><rect x="554.5" y="14" width="149.5" height="72" rx="7" class="bx-a"/><text x="629.2" y="46.0" text-anchor="middle" font-size="13" font-weight="600">Admin session</text><text x="629.2" y="63.0" text-anchor="middle" font-size="11" class="t-s">Full control of Superset</text></svg></div>
+<div class="meta"><div class="plan"><b>What the attacker did</b>The attacker logged in to Superset, the dashboard tool, as the built-in <code>admin</code> user. The account still had the password from the installation.</div><div class="us"><b>Why</b>The aim was a trusted identity inside the platform. A valid login does not look like an attack, so no alarm reacts to it.</div></div>
+</section>
+<section class="tech" id="t2">
+<h3><span class="n">1.2</span>Borrow a stored API key</h3>
+<div class="diag-scroll"><svg viewBox="0 0 720 100" role="img" aria-label="Superset sent each attacker query to Minerva with the API key of an engineer"><defs><marker id="m2" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs><rect x="16.0" y="14" width="149.5" height="72" rx="7" class="bx-a"/><text x="90.8" y="46.0" text-anchor="middle" font-size="13" font-weight="600">Admin session</text><text x="90.8" y="63.0" text-anchor="middle" font-size="11" class="t-s">Types SQL in Superset</text><line x1="165.5" y1="50" x2="190.5" y2="50" class="ln" marker-end="url(#m2)"/><rect x="195.5" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="270.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Saved connection</text><text x="270.2" y="55.0" text-anchor="middle" font-size="11" class="t-s">Holds the API key</text><text x="270.2" y="69.0" text-anchor="middle" font-size="11" class="t-s">of an engineer</text><line x1="345.0" y1="50" x2="370.0" y2="50" class="ln" marker-end="url(#m2)"/><rect x="375.0" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="449.8" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Minerva</text><text x="449.8" y="55.0" text-anchor="middle" font-size="11" class="t-s">Runs the query</text><text x="449.8" y="69.0" text-anchor="middle" font-size="11" class="t-s">as that engineer</text><line x1="524.5" y1="50" x2="549.5" y2="50" class="ln" marker-end="url(#m2)"/><rect x="554.5" y="14" width="149.5" height="72" rx="7" class="bx-am"/><text x="629.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600" class="t-am">DataOS records</text><text x="629.2" y="55.0" text-anchor="middle" font-size="11" class="t-am">Secrets, depots,</text><text x="629.2" y="69.0" text-anchor="middle" font-size="11" class="t-am">users, history</text></svg></div>
+<div class="meta"><div class="plan"><b>What the attacker did</b>Superset keeps connections to the DataOS query engine. One connection stored the API key of an engineer, so each query ran with the rights of that engineer.</div><div class="us"><b>Why</b>The aim was to read the knowledge of the platform: stored secrets, data source definitions, users and past queries. This gave the attacker a map before any code ran.</div></div>
+</section>
+<section class="tech" id="t3">
+<h3><span class="n">1.3</span>Move to the engine that can run code</h3>
+<div class="diag-scroll"><svg viewBox="0 0 720 100" role="img" aria-label="The same gateway address led to Themis, the engine that can load code"><defs><marker id="m3" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs><rect x="16.0" y="14" width="149.5" height="72" rx="7" class="bx-a"/><text x="90.8" y="46.0" text-anchor="middle" font-size="13" font-weight="600">Superset</text><text x="90.8" y="63.0" text-anchor="middle" font-size="11" class="t-s">A new connection</text><line x1="165.5" y1="50" x2="190.5" y2="50" class="ln" marker-end="url(#m3)"/><rect x="195.5" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="270.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600">DataOS gateway</text><text x="270.2" y="55.0" text-anchor="middle" font-size="11" class="t-s">One address for</text><text x="270.2" y="69.0" text-anchor="middle" font-size="11" class="t-s">both engines</text><line x1="345.0" y1="50" x2="370.0" y2="50" class="ln" marker-end="url(#m3)"/><rect x="375.0" y="14" width="149.5" height="72" rx="7" class="bx-s"/><text x="449.8" y="46.0" text-anchor="middle" font-size="13" font-weight="600">Minerva</text><text x="449.8" y="63.0" text-anchor="middle" font-size="11" class="t-s">Reads data only</text><line x1="524.5" y1="50" x2="549.5" y2="50" class="ln" marker-end="url(#m3)"/><rect x="554.5" y="14" width="149.5" height="72" rx="7" class="bx-am"/><text x="629.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600" class="t-am">Themis</text><text x="629.2" y="55.0" text-anchor="middle" font-size="11" class="t-am">Spark SQL:</text><text x="629.2" y="69.0" text-anchor="middle" font-size="11" class="t-am">can load Java code</text></svg></div>
+<div class="meta"><div class="plan"><b>What the attacker did</b>DataOS has two query engines behind one gateway address. The attacker read the gateway records, then tried connection settings until a session reached Themis.</div><div class="us"><b>Why</b>Minerva can only read data. Themis uses Spark SQL, and Spark SQL can load program code. The attacker needed that feature.</div></div>
+</section>
+<section class="tech" id="t4">
+<h3><span class="n">1.4</span>Turn SQL into a program with a JAR</h3>
+<div class="diag-scroll"><svg viewBox="0 0 720 100" role="img" aria-label="Two SQL statements loaded attacker code into a Themis pod"><defs><marker id="m4" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs><rect x="16.0" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="90.8" y="38.0" text-anchor="middle" font-size="13" font-weight="600">ADD JAR</text><text x="90.8" y="55.0" text-anchor="middle" font-size="11" class="t-s">Themis downloads code</text><text x="90.8" y="69.0" text-anchor="middle" font-size="11" class="t-s">from the attacker server</text><line x1="165.5" y1="50" x2="190.5" y2="50" class="ln" marker-end="url(#m4)"/><rect x="195.5" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="270.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600">CREATE FUNCTION</text><text x="270.2" y="55.0" text-anchor="middle" font-size="11" class="t-s">The code loads</text><text x="270.2" y="69.0" text-anchor="middle" font-size="11" class="t-s">inside the Themis pod</text><line x1="345.0" y1="50" x2="370.0" y2="50" class="ln" marker-end="url(#m4)"/><rect x="375.0" y="14" width="149.5" height="72" rx="7" class="bx-a"/><text x="449.8" y="38.0" text-anchor="middle" font-size="13" font-weight="600">SELECT function(...)</text><text x="449.8" y="55.0" text-anchor="middle" font-size="11" class="t-s">The code runs</text><text x="449.8" y="69.0" text-anchor="middle" font-size="11" class="t-s">on demand</text><line x1="524.5" y1="50" x2="549.5" y2="50" class="ln" marker-end="url(#m4)"/><rect x="554.5" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="629.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Query result</text><text x="629.2" y="55.0" text-anchor="middle" font-size="11" class="t-s">The answer returns</text><text x="629.2" y="69.0" text-anchor="middle" font-size="11" class="t-s">as a table row</text></svg></div>
+<div class="meta"><div class="plan"><b>What the attacker did</b>A JAR is a file of compiled Java code. The attacker told Themis to download a JAR from a server on the internet and to register it as a SQL function. Each later query ran that code.</div><div class="us"><b>Why</b>The aim was a program inside the cluster. The result of the code came back as a normal query result, so the attacker needed no other channel at this stage.</div></div>
+</section>
+<section class="tech" id="t5">
+<h3><span class="n">1.5</span>Take the identity of the pod</h3>
+<div class="diag-scroll"><svg viewBox="0 0 720 100" role="img" aria-label="The attacker code used the token of the Themis pod to call the Kubernetes API"><defs><marker id="m5" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs><rect x="16.0" y="14" width="149.5" height="72" rx="7" class="bx-a"/><text x="90.8" y="46.0" text-anchor="middle" font-size="13" font-weight="600">Attacker code</text><text x="90.8" y="63.0" text-anchor="middle" font-size="11" class="t-s">Inside the Themis pod</text><line x1="165.5" y1="50" x2="190.5" y2="50" class="ln" marker-end="url(#m5)"/><rect x="195.5" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="270.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Token file</text><text x="270.2" y="55.0" text-anchor="middle" font-size="11" class="t-s">Mounted in every pod</text><text x="270.2" y="69.0" text-anchor="middle" font-size="11" class="t-s">by Kubernetes</text><line x1="345.0" y1="50" x2="370.0" y2="50" class="ln" marker-end="url(#m5)"/><rect x="375.0" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="449.8" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Kubernetes API</text><text x="449.8" y="55.0" text-anchor="middle" font-size="11" class="t-s">Accepts the token as</text><text x="449.8" y="69.0" text-anchor="middle" font-size="11" class="t-s">the Themis account</text><line x1="524.5" y1="50" x2="549.5" y2="50" class="ln" marker-end="url(#m5)"/><rect x="554.5" y="14" width="149.5" height="72" rx="7" class="bx-am"/><text x="629.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600" class="t-am">Secrets and pods</text><text x="629.2" y="55.0" text-anchor="middle" font-size="11" class="t-am">Read 811 secrets,</text><text x="629.2" y="69.0" text-anchor="middle" font-size="11" class="t-am">create new pods</text></svg></div>
+<div class="meta"><div class="plan"><b>What the attacker did</b>Each pod carries a token that proves its identity to Kubernetes. The attacker code read the token of the Themis pod and called the Kubernetes API with it.</div><div class="us"><b>Why</b>The aim was to act as the platform itself. The Themis account had permission to read secrets and to create pods, and the attacker used both.</div></div>
+</section>
+<section class="tech" id="t6">
+<h3><span class="n">1.6</span>Become root on the nodes</h3>
+<div class="diag-scroll"><svg viewBox="0 0 720 100" role="img" aria-label="A privileged pod gave the attacker root access on the node below it"><defs><marker id="m6" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs><rect x="16.0" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="90.8" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Create pod</text><text x="90.8" y="55.0" text-anchor="middle" font-size="11" class="t-s">Through the</text><text x="90.8" y="69.0" text-anchor="middle" font-size="11" class="t-s">Kubernetes API</text><line x1="165.5" y1="50" x2="190.5" y2="50" class="ln" marker-end="url(#m6)"/><rect x="195.5" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="270.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Privileged pod</text><text x="270.2" y="55.0" text-anchor="middle" font-size="11" class="t-s">Mounts the disk</text><text x="270.2" y="69.0" text-anchor="middle" font-size="11" class="t-s">of the node</text><line x1="345.0" y1="50" x2="370.0" y2="50" class="ln" marker-end="url(#m6)"/><rect x="375.0" y="14" width="149.5" height="72" rx="7" class="bx-am"/><text x="449.8" y="38.0" text-anchor="middle" font-size="13" font-weight="600" class="t-am">Root on the node</text><text x="449.8" y="55.0" text-anchor="middle" font-size="11" class="t-am">Full control of</text><text x="449.8" y="69.0" text-anchor="middle" font-size="11" class="t-am">the machine</text><line x1="524.5" y1="50" x2="549.5" y2="50" class="ln" marker-end="url(#m6)"/><rect x="554.5" y="14" width="149.5" height="72" rx="7" class="bx-am"/><text x="629.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600" class="t-am">Harvest</text><text x="629.2" y="55.0" text-anchor="middle" font-size="11" class="t-am">Certificates, passwords,</text><text x="629.2" y="69.0" text-anchor="middle" font-size="11" class="t-am">secrets of all pods</text></svg></div>
+<div class="meta"><div class="plan"><b>What the attacker did</b>The attacker created pods that asked for full access to their node. No policy refused the request. From such a pod, the attacker entered the node as root.</div><div class="us"><b>Why</b>A node holds more than one pod can see: its own certificate, the secrets of every pod on it, and running programs that carry passwords. The aim was to collect all of them.</div></div>
+</section>
+<section class="tech" id="t7">
+<h3><span class="n">1.7</span>Build ways in and out</h3>
+<div class="diag-scroll"><svg viewBox="0 0 720 176" role="img" aria-label="The attacker built three channels between an outside machine and the cluster"><defs><marker id="m7" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs><rect x="16.0" y="14" width="160.0" height="148" rx="7" class="bx-am"/><text x="96.0" y="76.0" text-anchor="middle" font-size="13" font-weight="600" class="t-am">Attacker machine</text><text x="96.0" y="93.0" text-anchor="middle" font-size="11" class="t-am">Outside the</text><text x="96.0" y="107.0" text-anchor="middle" font-size="11" class="t-am">network</text><rect x="500.0" y="14" width="204.0" height="44" rx="7" class="bx-n"/><text x="602.0" y="32.0" text-anchor="middle" font-size="13" font-weight="600">Proxy pod</text><text x="602.0" y="49.0" text-anchor="middle" font-size="11" class="t-s">Forwards any connection</text><line x1="176" y1="36" x2="495" y2="36" class="ln" marker-end="url(#m7)"/><text x="338" y="30" text-anchor="middle" font-size="11.5">SOCKS proxy on a public address, no password</text><rect x="500.0" y="66" width="204.0" height="44" rx="7" class="bx-n"/><text x="602.0" y="84.0" text-anchor="middle" font-size="13" font-weight="600">Relay pod</text><text x="602.0" y="101.0" text-anchor="middle" font-size="11" class="t-s">Dials out, then forwards</text><line x1="500" y1="88" x2="181" y2="88" class="ln" marker-end="url(#m7)"/><text x="338" y="82" text-anchor="middle" font-size="11.5">Outbound relay to the attacker server</text><rect x="500.0" y="118" width="204.0" height="44" rx="7" class="bx-n"/><text x="602.0" y="136.0" text-anchor="middle" font-size="13" font-weight="600">Node service</text><text x="602.0" y="153.0" text-anchor="middle" font-size="11" class="t-s">Root command line</text><line x1="500" y1="140" x2="181" y2="140" class="ln" marker-end="url(#m7)"/><text x="338" y="134" text-anchor="middle" font-size="11.5">Reverse shell, starts again after a restart</text></svg></div>
+<div class="meta"><div class="plan"><b>What the attacker did</b>The attacker started a SOCKS proxy in the cluster and put a public address in front of it. A second pod dialed out to the attacker server, and one node received a service that opens a root command line to that server.</div><div class="us"><b>Why</b>With the proxy, tools on the attacker machine worked as if they were inside the network. The other two channels kept the access open if one path closed. No log records the traffic through these channels.</div></div>
+</section>
+<section class="tech" id="t8">
+<h3><span class="n">1.8</span>Reach the Gensler systems</h3>
+<div class="diag-scroll"><svg viewBox="0 0 720 176" role="img" aria-label="From a node, the attacker reached three groups of Gensler systems"><defs><marker id="m8" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs><rect x="16.0" y="14" width="160.0" height="148" rx="7" class="bx-a"/><text x="96.0" y="76.0" text-anchor="middle" font-size="13" font-weight="600">Compromised node</text><text x="96.0" y="93.0" text-anchor="middle" font-size="11" class="t-s">Has a network route</text><text x="96.0" y="107.0" text-anchor="middle" font-size="11" class="t-s">to Gensler</text><rect x="500.0" y="14" width="204.0" height="44" rx="7" class="bx-am"/><text x="602.0" y="32.0" text-anchor="middle" font-size="13" font-weight="600" class="t-am">SQL Server</text><text x="602.0" y="49.0" text-anchor="middle" font-size="11" class="t-am">Two logins succeeded</text><line x1="176" y1="36" x2="495" y2="36" class="ln" marker-end="url(#m8)"/><text x="338" y="30" text-anchor="middle" font-size="11.5">Passwords from the cluster secrets</text><rect x="500.0" y="66" width="204.0" height="44" rx="7" class="bx-n"/><text x="602.0" y="84.0" text-anchor="middle" font-size="13" font-weight="600">Active Directory</text><text x="602.0" y="101.0" text-anchor="middle" font-size="11" class="t-s">No success in the evidence</text><line x1="176" y1="88" x2="495" y2="88" class="ln" marker-end="url(#m8)"/><text x="338" y="82" text-anchor="middle" font-size="11.5">Login attempts and relay attacks</text><rect x="500.0" y="118" width="204.0" height="44" rx="7" class="bx-n"/><text x="602.0" y="136.0" text-anchor="middle" font-size="13" font-weight="600">QuerySurge and Tableau</text><text x="602.0" y="153.0" text-anchor="middle" font-size="11" class="t-s">Result unknown</text><line x1="176" y1="140" x2="495" y2="140" class="ln" marker-end="url(#m8)"/><text x="338" y="134" text-anchor="middle" font-size="11.5">Default passwords, a webshell attempt</text></svg></div>
+<div class="meta"><div class="plan"><b>What the attacker did</b>The cluster has a network route to the Gensler network, because DataOS reads Gensler databases. The attacker used that route with the passwords from the cluster. On SQL Server, the attacker read user tables, password hashes and configuration secrets.</div><div class="us"><b>Why</b>The aim was more credentials, and through them the company network. The SQL queries searched for passwords, not for business records. No statement changed data.</div></div>
+</section>
+<section class="tech" id="t9">
+<h3><span class="n">1.9</span>Automate the work</h3>
+<div class="diag-scroll"><svg viewBox="0 0 720 124" role="img" aria-label="The attacker repeated one short loop about 160 times"><defs><marker id="m9" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle class="arrowhead" cx="3" cy="3" r="2.4"/></marker></defs><rect x="16.0" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="90.8" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Write a script</text><text x="90.8" y="55.0" text-anchor="middle" font-size="11" class="t-s">One small change</text><text x="90.8" y="69.0" text-anchor="middle" font-size="11" class="t-s">each time</text><line x1="165.5" y1="50" x2="190.5" y2="50" class="ln" marker-end="url(#m9)"/><rect x="195.5" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="270.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Start a pod</text><text x="270.2" y="55.0" text-anchor="middle" font-size="11" class="t-s">Through Themis and</text><text x="270.2" y="69.0" text-anchor="middle" font-size="11" class="t-s">the Kubernetes API</text><line x1="345.0" y1="50" x2="370.0" y2="50" class="ln" marker-end="url(#m9)"/><rect x="375.0" y="14" width="149.5" height="72" rx="7" class="bx-n"/><text x="449.8" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Read the output</text><text x="449.8" y="55.0" text-anchor="middle" font-size="11" class="t-s">The pod log returns</text><text x="449.8" y="69.0" text-anchor="middle" font-size="11" class="t-s">as a query result</text><line x1="524.5" y1="50" x2="549.5" y2="50" class="ln" marker-end="url(#m9)"/><rect x="554.5" y="14" width="149.5" height="72" rx="7" class="bx-a"/><text x="629.2" y="38.0" text-anchor="middle" font-size="13" font-weight="600">Correct the script</text><text x="629.2" y="55.0" text-anchor="middle" font-size="11" class="t-s">Repair one fault,</text><text x="629.2" y="69.0" text-anchor="middle" font-size="11" class="t-s">then repeat</text><path d="M629.2 86 V104 H90.8 V91" class="ln" marker-end="url(#m9)"/><text x="360" y="118" text-anchor="middle" font-size="11" class="mono t-s">ABOUT 160 PODS, ONE EVERY 2 TO 3 MINUTES</text></svg></div>
+<div class="meta"><div class="plan"><b>What the attacker did</b>The attacker worked in a short loop: write a script, start a pod that runs it, read the output, correct the script. About 921 SQL statements created about 160 pods on seven nodes.</div><div class="us"><b>Why</b>The aim was speed. The regular rhythm, the uniform scripts and the absence of typing errors indicate an automated agent, with a person who possibly chose the targets.</div></div>
+</section>
+
+<h2 id="s2"><span class="n">2</span>What occurred, and when</h2>
+<p>The timeline runs from the first login to the end of containment. Select an event to see its detail and its source. Each event links to its method in section 1.</p>
+<p class="noscript-note" id="nsnote">This copy shows all events in PST (UTC−8). In a browser with scripts on, the page adds filters and a time zone switch.</p>
+<div class="controls" hidden>
+  <label class="grp"><span class="glab">Show</span><select data-g="show"><option value="key">Key events</option><option value="all">All events</option></select></label>
+  <label class="grp"><span class="glab">Type</span><select data-g="cat"><option value="all">All types</option><option value="entry">Entry</option><option value="read">Reading</option><option value="code">Code</option><option value="cluster">Cluster</option><option value="channels">Channels</option><option value="gensler">Gensler systems</option><option value="response">Response</option></select></label>
+  <div class="grp"><span class="glab">Time</span><button type="button" data-g="tz" data-v="-480">PST</button><button type="button" data-g="tz" data-v="0">UTC</button><button type="button" data-g="tz" data-v="330">IST</button></div>
+  <span class="count" id="count"></span>
+</div>
+<div class="legendrow"><span><i style="background:var(--accent)"></i>Attacker action</span><span><i style="background:var(--green)"></i>Detection or response</span><span><i style="background:var(--amber)"></i>Result unknown</span><span>A large dot marks a key event.</span><span class="iconbtns" id="iconbtns" hidden><button type="button" id="openall" title="Open all details" aria-label="Open all details"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 4l5 5 5-5M5 11l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="closeall" title="Close all details" aria-label="Close all details"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 9l5-5 5 5M5 16l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></div>
+<div class="tl" id="tl">
+<div class="day" data-day="15">15 December 2026</div>
+<div class="ev key" data-cat="entry" data-key="1" data-day="15"><div class="tm" data-u="859">06:19</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker logs in to Superset</span><span class="chip a">Entry</span></summary><div class="more"><p>The built-in admin account still had its default password.</p><p class="src">Source: response team extract of the Superset database. Method: <a href="#t1">1. Enter through an open login</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="read" data-key="0" data-day="15"><div class="tm" data-u="861">06:21</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker tests every saved connection</span><span class="chip a">Reading</span></summary><div class="more"><p>Two connections work. One of them holds the API key of an engineer.</p><p class="src">Source: response team extract of the Superset database. Method: <a href="#t2">2. Borrow a stored API key</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="read" data-key="1" data-day="15"><div class="tm" data-u="862" data-u2="1003">06:22<small>to 08:43</small></div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker reads DataOS secrets and data source definitions</span><span class="chip a">Reading</span></summary><div class="more"><p>The attacker reads 58 instance secrets, 228 secret and service records, and all 85 depots through Minerva. The attacker also reads the user list and the query history.</p><p class="src">Source: response team extract of the Superset database. Method: <a href="#t2">2. Borrow a stored API key</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="gensler" data-key="1" data-day="15"><div class="tm" data-u="883">06:43</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker reads a Gensler SQL Server through a depot</span><span class="chip a">Gensler systems</span></summary><div class="more"><p>One login hash and 25 user password hashes leave the KM server. Attempts to run commands on that server fail.</p><p class="src">Source: response team extract of the Superset database. Method: <a href="#t2">2. Borrow a stored API key</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="entry" data-key="0" data-day="15"><div class="tm" data-u="1003">08:43</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The first session ends</span><span class="chip a">Entry</span></summary><div class="more"><p>No activity follows for 16 hours.</p><p class="src">Source: response team extract of the Superset database.</p></div></details>
+</div></div>
+<div class="day" data-day="16">16 December 2026</div>
+<div class="ev" data-cat="entry" data-key="0" data-day="16"><div class="tm" data-u="1971">00:51</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker returns to Superset</span><span class="chip a">Entry</span></summary><div class="more"><p>The attacker edits saved connections and adds new ones.</p><p class="src">Source: response team extract of the Superset database. Method: <a href="#t3">3. Move to the engine that can run code</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="code" data-key="1" data-day="16"><div class="tm" data-u="1989">01:09</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker reaches Themis for the first time</span><span class="chip a">Code</span></summary><div class="more"><p>A Spark engine starts for the attacker session and runs one test query.</p><p class="src">Source: raw log. Method: <a href="#t3">3. Move to the engine that can run code</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="code" data-key="1" data-day="16"><div class="tm" data-u="2053">02:13</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The first attacker code runs inside the cluster</span><span class="chip a">Code</span></summary><div class="more"><p>Themis downloads a JAR from a server on the internet, and the attacker creates a function from it.</p><p class="src">Source: response team extract of the Superset database. Method: <a href="#t4">4. Turn SQL into a program with a JAR</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="cluster" data-key="1" data-day="16"><div class="tm" data-u="2258">05:38</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker code reads its first Kubernetes secret</span><span class="chip a">Cluster</span></summary><div class="more"><p>The code uses the token of the Themis pod. The read occurs four seconds after a JAR load.</p><p class="src">Source: raw log. Method: <a href="#t5">5. Take the identity of the pod</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="cluster" data-key="0" data-day="16"><div class="tm" data-u="2274">05:54</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The stolen token is used from the internet</span><span class="chip a">Cluster</span></summary><div class="more"><p>Two public IP addresses call the Kubernetes API directly with the token. The API server accepted connections from the internet.</p><p class="src">Source: raw log. Method: <a href="#t5">5. Take the identity of the pod</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="cluster" data-key="1" data-day="16"><div class="tm" data-u="2275">05:55</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker gets root access on a node</span><span class="chip a">Cluster</span></summary><div class="more"><p>The first privileged pod starts and mounts the disk of its node.</p><p class="src">Source: raw log. Method: <a href="#t6">6. Become root on the nodes</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="channels" data-key="1" data-day="16"><div class="tm" data-u="2322">06:42</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">An open proxy starts in the cluster</span><span class="chip a">Channels</span></summary><div class="more"><p>A SOCKS proxy pod starts to listen. A public load balancer exposes it three minutes later. The proxy has no password.</p><p class="src">Source: raw log. Method: <a href="#t7">7. Build ways in and out</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="channels" data-key="0" data-day="16"><div class="tm" data-u="2346">07:06</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">An outbound relay connects to the attacker server</span><span class="chip a">Channels</span></summary><div class="more"><p>A second pod dials out and forwards connections into the cluster.</p><p class="src">Source: raw log. Method: <a href="#t7">7. Build ways in and out</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="code" data-key="0" data-day="16"><div class="tm" data-u="2438">08:38</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker takes the API key out of Superset</span><span class="chip a">Code</span></summary><div class="more"><p>After this time the attacker does not need Superset to use the key.</p><p class="src">Source: raw log. Method: <a href="#t2">2. Borrow a stored API key</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="code" data-key="0" data-day="16"><div class="tm" data-u="2495">09:35</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker uses the key directly on Themis</span><span class="chip a">Code</span></summary><div class="more"><p>The session names are invented labels. The gateway examined only the key.</p><p class="src">Source: raw log. Method: <a href="#t3">3. Move to the engine that can run code</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="cluster" data-key="1" data-day="16"><div class="tm" data-u="2552">10:32</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">All 811 secrets in the main namespace are read</span><span class="chip a">Cluster</span></summary><div class="more"><p>One call returns every secret, and the secrets include database passwords.</p><p class="src">Source: raw log. Method: <a href="#t5">5. Take the identity of the pod</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="cluster" data-key="0" data-day="16"><div class="tm" data-u="2558" data-u2="2586">10:38<small>to 11:06</small></div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker tries the Azure identity of a node</span><span class="chip a">Cluster</span></summary><div class="more"><p>The identity has no permissions, so the attempt gives nothing.</p><p class="src">Source: raw log. Method: <a href="#t6">6. Become root on the nodes</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="code" data-key="0" data-day="16"><div class="tm" data-u="2576">10:56</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker stores its JARs in lakehouse storage</span><span class="chip a">Code</span></summary><div class="more"><p>This proves that the attacker had write access to the storage account.</p><p class="src">Source: raw log. Method: <a href="#t4">4. Turn SQL into a program with a JAR</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="gensler" data-key="1" data-day="16"><div class="tm" data-u="2599" data-u2="2650">11:19<small>to 12:10</small></div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">Attacks on Active Directory start</span><span class="chip a">Gensler systems</span></summary><div class="more"><p>The attacker tries LDAP and Kerberos logins. No success appears in the evidence.</p><p class="src">Source: raw log. Method: <a href="#t8">8. Reach the Gensler systems</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="gensler" data-key="0" data-day="16"><div class="tm" data-u="2638" data-u2="2881">11:58<small>to 16:01</small></div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">42 attack pods run on one node</span><span class="chip a">Gensler systems</span></summary><div class="more"><p>The pods list directory objects, read file shares and scan ports. The autoscaler deletes the node later, so the results are lost.</p><p class="src">Source: raw log. Method: <a href="#t8">8. Reach the Gensler systems</a>.</p></div></details>
+</div></div>
+<div class="ev u" data-cat="gensler" data-key="0" data-day="16"><div class="tm" data-u="2714" data-u2="2754">13:14<small>to 13:54</small></div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">Relay attacks on the domain controller</span><span class="chip u">Gensler systems</span></summary><div class="more"><p>The result is unknown, because the output of the node is lost.</p><p class="src">Source: raw log. Method: <a href="#t8">8. Reach the Gensler systems</a>.</p></div></details>
+</div></div>
+<div class="ev u" data-cat="gensler" data-key="0" data-day="16"><div class="tm" data-u="2752">13:52</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">A webshell attempt on QuerySurge</span><span class="chip u">Gensler systems</span></summary><div class="more"><p>The result is unknown, because the output of the node is lost.</p><p class="src">Source: raw log. Method: <a href="#t8">8. Reach the Gensler systems</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="gensler" data-key="0" data-day="16"><div class="tm" data-u="2788">14:28</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The first SQL Server login attempts</span><span class="chip a">Gensler systems</span></summary><div class="more"><p>The attacker tries passwords on three servers.</p><p class="src">Source: raw log. Method: <a href="#t8">8. Reach the Gensler systems</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="gensler" data-key="1" data-day="16"><div class="tm" data-u="2829">15:09</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">SQL Server and Postgres logins succeed</span><span class="chip a">Gensler systems</span></summary><div class="more"><p>Two Gensler SQL Servers and the DataOS Postgres accept passwords from the cluster secrets.</p><p class="src">Source: raw log. Method: <a href="#t8">8. Reach the Gensler systems</a>.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="gensler" data-key="1" data-day="16"><div class="tm" data-u="2830" data-u2="2995">15:10<small>to 17:55</small></div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The attacker reads Vantagepoint credentials</span><span class="chip a">Gensler systems</span></summary><div class="more"><p>The attacker reads 811 password hashes, support passwords and configuration secrets, and cracks 93 of the hashes. No statement changes data.</p><p class="src">Source: raw log. Method: <a href="#t8">8. Reach the Gensler systems</a>.</p></div></details>
+</div></div>
+<div class="ev u" data-cat="gensler" data-key="0" data-day="16"><div class="tm" data-u="2873">15:53</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">A shutdown command is sent to Tableau</span><span class="chip u">Gensler systems</span></summary><div class="more"><p>The result is unknown.</p><p class="src">Source: raw log. Method: <a href="#t8">8. Reach the Gensler systems</a>.</p></div></details>
+</div></div>
+<div class="ev u" data-cat="cluster" data-key="0" data-day="16"><div class="tm" data-u="2896">16:16</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The autoscaler deletes one attacker node</span><span class="chip u">Cluster</span></summary><div class="more"><p>The disk of the node and the output of its 42 pods are lost.</p><p class="src">Source: raw log.</p></div></details>
+</div></div>
+<div class="ev key d" data-cat="response" data-key="1" data-day="16"><div class="tm" data-u="2918">16:38</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">Gensler raises Kerberos alerts</span><span class="chip d">Response</span></summary><div class="more"><p>This is the detection, 34 hours 19 minutes after the first login.</p><p class="src">Source: response team extract of the Superset database.</p></div></details>
+</div></div>
+<div class="ev key" data-cat="channels" data-key="1" data-day="16"><div class="tm" data-u="2947">17:07</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">A backdoor is installed on one node</span><span class="chip a">Channels</span></summary><div class="more"><p>A root service connects out to the attacker server and starts again after a restart.</p><p class="src">Source: raw log. Method: <a href="#t7">7. Build ways in and out</a>.</p></div></details>
+</div></div>
+<div class="ev" data-cat="code" data-key="0" data-day="16"><div class="tm" data-u="2995">17:55</div><div class="rail"></div><div class="card">
+<div class="plainrow"><span class="ttl">The last attacker statement runs in Themis</span><span class="chip a">Code</span></div>
+</div></div>
+<div class="ev key d" data-cat="response" data-key="1" data-day="16"><div class="tm" data-u="3008">18:08</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The API key is revoked</span><span class="chip d">Response</span></summary><div class="more"><p>This is the first containment action, 35 hours 49 minutes after the first login.</p><p class="src">Source: raw log.</p></div></details>
+</div></div>
+<div class="ev" data-cat="cluster" data-key="0" data-day="16"><div class="tm" data-u="3019">18:19</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The last attacker pod starts</span><span class="chip a">Cluster</span></summary><div class="more"><p>The domain controller resets every connection from it.</p><p class="src">Source: raw log.</p></div></details>
+</div></div>
+<div class="ev key d" data-cat="response" data-key="1" data-day="16"><div class="tm" data-u="3020">18:20</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The Themis account is blocked from creating pods</span><span class="chip d">Response</span></summary><div class="more"><p>No attacker pod starts after this time.</p><p class="src">Source: raw log.</p></div></details>
+</div></div>
+<div class="ev key d" data-cat="response" data-key="1" data-day="16"><div class="tm" data-u="3060">19:00</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The proxy, the relay and the attacker pod are cut off</span><span class="chip d">Response</span></summary><div class="more"><p>A network policy isolates them. Attacker code ran in the cluster for 16 hours 47 minutes.</p><p class="src">Source: raw log.</p></div></details>
+</div></div>
+<div class="ev d" data-cat="response" data-key="0" data-day="16"><div class="tm" data-u="3118" data-u2="3139">19:58<small>to 20:19</small></div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">Six nodes are isolated</span><span class="chip d">Response</span></summary><div class="more"><p>The team also limits the Kubernetes API server to approved addresses.</p><p class="src">Source: raw log.</p></div></details>
+</div></div>
+<div class="ev d" data-cat="response" data-key="0" data-day="16"><div class="tm" data-u="3178">20:58</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">Superset is blocked</span><span class="chip d">Response</span></summary><div class="more"><p>The team changes the admin password and the secret key soon after.</p><p class="src">Source: raw log.</p></div></details>
+</div></div>
+<div class="ev d" data-cat="response" data-key="0" data-day="16"><div class="tm" data-u="3202">21:22</div><div class="rail"></div><div class="card">
+<details><summary><span class="ttl">The public gateways are blocked</span><span class="chip d">Response</span></summary><div class="more"><p>The team starts to change the storage keys.</p><p class="src">Source: raw log.</p></div></details>
+</div></div>
+<div class="ev d" data-cat="response" data-key="0" data-day="16"><div class="tm" data-u="3334">23:34</div><div class="rail"></div><div class="card">
+<div class="plainrow"><span class="ttl">The attacker files are moved to quarantine</span><span class="chip d">Response</span></div>
+</div></div>
+</div>
+
+<div class="next">Later sections of this report will add the lookup details: IP addresses, ports, pod names, accounts, and the credentials that need a change.</div>
+
+<footer>
+  <p class="updated">Last updated 17 December 2026. Times before 16 December 04:02 PST depend on one data extract and are the most likely to change.</p>
+  <p>How the Gensler DataOS compromise occurred · Modern SRE · 17 December 2026</p>
+</footer>
+</main>
+
+<script>
+(function(){
+  var tl=document.getElementById('tl'); if(!tl) return;
+  var evs=[].slice.call(tl.querySelectorAll('.ev')), days=[].slice.call(tl.querySelectorAll('.day'));
+  var state={show:'key',cat:'all',tz:-480};
+  var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function fmt(u){ var d=new Date(Date.UTC(2026,11,15,0,u+state.tz)); return {day:d.getUTCDate(),mon:MON[d.getUTCMonth()],hm:('0'+d.getUTCHours()).slice(-2)+':'+('0'+d.getUTCMinutes()).slice(-2)}; }
+  function render(){
+    var n=0, seen={};
+    evs.forEach(function(ev){
+      var ok=(state.show==='all'||ev.getAttribute('data-key')==='1')&&(state.cat==='all'||ev.getAttribute('data-cat')===state.cat);
+      ev.hidden=!ok; if(ok) n++;
+      var tm=ev.querySelector('.tm'), a=fmt(+tm.getAttribute('data-u')), u2=tm.getAttribute('data-u2');
+      tm.innerHTML=a.hm+(u2?'<small>to '+fmt(+u2).hm+'</small>':'');
+      ev.setAttribute('data-day',a.day+' '+a.mon);
+    });
+    days.forEach(function(d){ d.remove(); });
+    days=[];
+    var cur=null;
+    evs.forEach(function(ev){
+      var k=ev.getAttribute('data-day');
+      if(k!==cur){ cur=k; var h=document.createElement('div'); h.className='day'; h.textContent=k.replace('Dec','December')+' 2026'; tl.insertBefore(h,ev); days.push(h); h._k=k; }
+    });
+    days.forEach(function(h){ var any=evs.some(function(ev){return !ev.hidden&&ev.getAttribute('data-day')===h._k;}); h.hidden=!any; });
+    document.getElementById('count').textContent='Showing '+n+' of '+evs.length+' events';
+    [].forEach.call(document.querySelectorAll('.controls button'),function(b){
+      var g=b.getAttribute('data-g'), v=b.getAttribute('data-v');
+      b.setAttribute('aria-pressed', String(state[g])===v ? 'true':'false');
+    });
+    [].forEach.call(document.querySelectorAll('.controls select'),function(s){ s.value=state[s.getAttribute('data-g')]; });
+  }
+  document.querySelector('.controls').hidden=false;
+  var nn=document.getElementById('nsnote'); if(nn) nn.hidden=true;
+  document.querySelector('.controls').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    var g=b.getAttribute('data-g'), v=b.getAttribute('data-v');
+    state[g]=(g==='tz')?+v:v; render();
+  });
+  document.querySelector('.controls').addEventListener('change',function(e){
+    var s=e.target.closest('select'); if(!s) return;
+    state[s.getAttribute('data-g')]=s.value; render();
+  });
+  function setOpen(v){ [].forEach.call(tl.querySelectorAll('details'),function(d){ d.open=v; }); }
+  var ib=document.getElementById('iconbtns'); ib.hidden=false;
+  document.getElementById('openall').addEventListener('click',function(){ setOpen(true); });
+  document.getElementById('closeall').addEventListener('click',function(){ setOpen(false); });
+  render();
+})();
+</script>
+
+</body>
+</html>
